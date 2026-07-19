@@ -1,30 +1,27 @@
 -- LSP Plugins
+local schemas_dir = vim.fn.stdpath 'config' .. '/schemas'
+
 return {
   {
     -- `lazydev` configures Lua LSP for your Neovim config, runtime and plugins
     -- used for completion, annotations and signatures of Neovim apis
     'folke/lazydev.nvim',
     ft = 'lua',
-    opts = {
-      library = {
-        -- Load luvit types when the `vim.uv` word is found
-        { path = 'luvit-meta/library', words = { 'vim%.uv' } },
-      },
-    },
+    opts = {},
   },
-  { 'Bilal2453/luvit-meta', lazy = true },
   {
     -- Main LSP Configuration
     'neovim/nvim-lspconfig',
     version = false,
+    event = { 'BufReadPre', 'BufNewFile' },
     dependencies = {
       -- Automatically install LSPs and related tools to stdpath for Neovim
-      { 'williamboman/mason.nvim', config = true }, -- NOTE: Must be loaded before dependants
-      'williamboman/mason-lspconfig.nvim',
+      { 'mason-org/mason.nvim', config = true }, -- NOTE: Must be loaded before dependants
+      'mason-org/mason-lspconfig.nvim',
       'WhoIsSethDaniel/mason-tool-installer.nvim',
 
-      -- Allows extra capabilities provided by nvim-cmp
-      'hrsh7th/cmp-nvim-lsp',
+      -- Allows extra capabilities provided by blink.cmp
+      'saghen/blink.cmp',
 
       -- Schemas
       'b0o/schemastore.nvim',
@@ -59,6 +56,11 @@ return {
       --    That is to say, every time a new file is opened that is associated with
       --    an lsp (for example, opening `main.rs` is associated with `rust_analyzer`) this
       --    function will be executed to configure the current buffer
+      for _, lhs in ipairs { 'grn', 'gra', 'grr', 'gri', 'grt' } do
+        pcall(vim.keymap.del, 'n', lhs)
+      end
+      pcall(vim.keymap.del, 'x', 'gra')
+
       vim.api.nvim_create_autocmd('LspAttach', {
         group = vim.api.nvim_create_augroup('kickstart-lsp-attach', { clear = true }),
         callback = function(event)
@@ -109,43 +111,9 @@ return {
           --  For example, in C this would take you to the header.
           map('gD', vim.lsp.buf.declaration, 'Goto Declaration')
 
-          -- The following two autocommands are used to highlight references of the
-          -- word under your cursor when your cursor rests there for a little while.
-          --    See `:help CursorHold` for information about when this is executed
-          --
-          -- When you move your cursor, the highlights will be cleared (the second autocommand).
           local client = vim.lsp.get_client_by_id(event.data.client_id)
-          if client and client:supports_method(vim.lsp.protocol.Methods.textDocument_documentHighlight) then
-            local highlight_augroup = vim.api.nvim_create_augroup('kickstart-lsp-highlight', { clear = false })
-            vim.api.nvim_create_autocmd({ 'CursorHold', 'CursorHoldI' }, {
-              buffer = event.buf,
-              group = highlight_augroup,
-              callback = vim.lsp.buf.document_highlight,
-            })
-
-            vim.api.nvim_create_autocmd({ 'CursorMoved', 'CursorMovedI' }, {
-              buffer = event.buf,
-              group = highlight_augroup,
-              callback = vim.lsp.buf.clear_references,
-            })
-
-            vim.api.nvim_create_autocmd('LspDetach', {
-              group = vim.api.nvim_create_augroup('kickstart-lsp-detach', { clear = true }),
-              callback = function(event2)
-                vim.lsp.buf.clear_references()
-                vim.api.nvim_clear_autocmds { group = 'kickstart-lsp-highlight', buffer = event2.buf }
-              end,
-            })
-          end
-
-          -- The following code creates a keymap to toggle inlay hints in your
-          -- code, if the language server you are using supports them
-          --
-          -- This may be unwanted, since they displace some of your code
-          if client and client:supports_method(vim.lsp.protocol.Methods.textDocument_inlayHint) then
-            map('<leader>ui', function()
-              vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled { bufnr = event.buf })
-            end, 'Toggle Inlay Hints')
+          if client and client:supports_method(vim.lsp.protocol.Methods.textDocument_documentColor) then
+            vim.lsp.document_color.enable(true, { bufnr = event.buf })
           end
         end,
       })
@@ -164,8 +132,7 @@ return {
       --  By default, Neovim doesn't support everything that is in the LSP specification.
       --  When you add nvim-cmp, luasnip, etc. Neovim now has *more* capabilities.
       --  So, we create new capabilities with nvim cmp, and then broadcast that to the servers.
-      local capabilities = vim.lsp.protocol.make_client_capabilities()
-      capabilities = vim.tbl_deep_extend('force', capabilities, require('cmp_nvim_lsp').default_capabilities())
+      local capabilities = require('blink.cmp').get_lsp_capabilities()
 
       -- Enable the following language servers
       --  Feel free to add/remove any LSPs that you want here. They will automatically be installed.
@@ -216,23 +183,27 @@ return {
             },
           },
         },
-        phpactor = {},
+        phpantom_lsp = {
+          root_dir = function(bufnr, on_dir)
+            local project_dir = vim.api.nvim_buf_get_name(bufnr):match '^(.*)/vendor/'
+            on_dir(project_dir or vim.fs.root(bufnr, { '.phpantom.toml', '.git', 'composer.json' }))
+          end,
+        },
         ts_ls = {
-          on_attach = function(client, bufnr)
+          on_attach = function(client)
             -- Disable formatting from tsserver
             client.server_capabilities.documentFormattingProvider = false
             client.server_capabilities.documentRangeFormattingProvider = false
-            client.server_capabilities.document_formatting = false
-            client.server_capabilities.document_range_formatting = false
           end,
         },
         eslint = {},
+        biome = {},
         yamlls = {
           settings = {
             yaml = {
               schemas = {
-                ['/home/turan/.config/nvim/schemas/symfony.json'] = 'services*.yaml',
-                ['/home/turan/.config/nvim/schemas/docker-compose.json'] = 'docker-compose*.yml',
+                [schemas_dir .. '/symfony.json'] = 'services*.yaml',
+                [schemas_dir .. '/docker-compose.json'] = 'docker-compose*.yml',
               },
               validate = true,
               completion = true,
@@ -248,7 +219,6 @@ return {
           },
         },
         vacuum = {},
-        solargraph = {},
         ruby_lsp = {},
         zls = {},
         rust_analyzer = {},
@@ -295,13 +265,19 @@ return {
       --    :Mason
       --
       --  You can press `g?` for help in this menu.
-      require('mason').setup()
 
       -- You can add other tools here that you want Mason to install
       -- for you, so that they are available from within Neovim.
       local ensure_installed = vim.tbl_keys(servers or {})
       vim.list_extend(ensure_installed, {
         'stylua', -- Used to format Lua code
+        'goimports',
+        'gofumpt',
+        'ruff',
+        'markdownlint',
+        'yamllint',
+        'jsonlint',
+        'erb-formatter',
       })
       require('mason-tool-installer').setup { ensure_installed = ensure_installed }
 
@@ -317,11 +293,15 @@ return {
       require('mason-lspconfig').setup {
         ensure_installed = {}, -- explicitly set to an empty table (Kickstart populates installs via mason-tool-installer)
         automatic_installation = false,
+        -- Without this, every mason package with an lspconfig entry gets enabled,
+        -- including formatters and linters that are not language servers.
+        automatic_enable = false,
       }
 
-      vim.diagnostic.config {
-        virtual_text = true,
-      }
+      local manual_servers = { yamlls = true }
+      vim.lsp.enable(vim.tbl_filter(function(server_name)
+        return not manual_servers[server_name]
+      end, vim.tbl_keys(servers)))
     end,
   },
 }

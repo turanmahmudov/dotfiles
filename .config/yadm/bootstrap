@@ -1,4 +1,5 @@
 #!/bin/sh
+set -eu
 
 yadm alt
 
@@ -15,6 +16,6 @@ if [ -d "$BOOTSTRAP_DIR" ]; then
     done
 fi
 
-if [ "$SHELL" != "$(command -v zsh)" ]; then
+if [ "${SHELL:-}" != "$(command -v zsh)" ]; then
     chsh -s "$(command -v zsh)"
 fi

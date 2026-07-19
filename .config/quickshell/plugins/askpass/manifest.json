@@ -1,0 +1,4 @@
+{
+  "name": "Password prompt",
+  "overlay": { "file": "Overlay.qml" }
+}

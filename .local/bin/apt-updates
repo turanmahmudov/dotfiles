@@ -1,0 +1,10 @@
+#!/bin/sh
+# Pending Ubuntu apt updates for the shell.updates plugin: "<updates> <security>".
+set -eu
+
+counts=$(/usr/lib/update-notifier/apt-check 2>&1)
+if ! printf '%s' "$counts" | grep -Eqx '[0-9]+;[0-9]+'; then
+    echo "apt-check: $counts" >&2
+    exit 1
+fi
+printf '%s %s\n' "${counts%;*}" "${counts#*;}"

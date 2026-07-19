@@ -3,7 +3,7 @@ return {
     'akinsho/bufferline.nvim',
     event = 'VeryLazy',
     dependencies = {
-      'echasnovski/mini.icons',
+      'echasnovski/mini.nvim',
     },
     opts = {
       options = {
@@ -12,14 +12,8 @@ return {
         always_show_bufferline = true,
         offsets = {
           {
-            filetype = 'neo-tree',
+            filetype = 'snacks_layout_box',
             text = 'Explorer',
-            highlight = 'Directory',
-            text_align = 'center',
-          },
-          {
-            filetype = 'codecompanion',
-            text = 'AI Chat',
             highlight = 'Directory',
             text_align = 'center',
           },
@@ -41,7 +35,7 @@ return {
         tab_size = 10,
         custom_filter = function(bufnr)
           -- filter out filetypes you don't want to see
-          local exclude_ft = { 'qf', 'fugitive', 'git', 'trouble', 'checkhealth', 'codecompanion' }
+          local exclude_ft = { 'qf', 'fugitive', 'git', 'trouble', 'checkhealth' }
           local cur_ft = vim.bo[bufnr].filetype
           local should_filter = vim.tbl_contains(exclude_ft, cur_ft)
 

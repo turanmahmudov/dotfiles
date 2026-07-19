@@ -1,4 +1,5 @@
 #!/bin/sh
+set -eu
 # Git Identity & Tool Integration
 
 # Symlink .git for Lazygit/Neovim

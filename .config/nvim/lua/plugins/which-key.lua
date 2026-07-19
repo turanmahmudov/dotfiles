@@ -57,7 +57,6 @@ return {
 
       -- Document existing key chains
       spec = {
-        { '<leader>a', group = 'AI', mode = { 'n', 'x' } },
         { '<leader>c', group = 'Code', mode = { 'n', 'x' } },
         { '<leader>f', group = 'File/Find', mode = { 'n', 'v' } },
         { '<leader>g', group = 'Git', mode = { 'n', 'v' } },
@@ -82,7 +81,7 @@ return {
         { '<leader>t', group = 'Terminal' },
         { '<leader>u', group = 'UI' },
         { '<leader>h', group = 'Git Hunk', mode = { 'n', 'v' } },
-        { '<leader>q', group = 'Session', mode = { 'n', 'v' } },
+        { '<leader>q', group = 'Quit', mode = { 'n', 'v' } },
         { '<leader>x', group = 'Diagnostics/Quickfix' },
         { '<leader><Tab>', group = 'Tab', mode = { 'n', 'v' } },
       },

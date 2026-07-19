@@ -58,41 +58,15 @@ return {
         },
         left = {
           {
-            title = 'Explorer',
-            ft = 'neo-tree',
-            size = { height = 0.5 },
-            open = 'Neotree toggle position=left',
-            wo = {
-              winbar = false,
-            },
-          },
-          {
             title = 'Outline',
             ft = 'trouble',
             filter = function(_, win)
               local win_trouble = vim.w[win].trouble
               return win_trouble and win_trouble.mode == 'symbols'
             end,
-            --open = 'Trouble symbols toggle focus=false win.position=left',
           },
         },
         right = {
-          {
-            ft = 'opencode_output',
-            size = { width = 60 },
-            wo = {
-              winbar = false,
-              winhighlight = 'Normal:OpencodeBackground',
-            },
-          },
-          {
-            ft = 'opencode',
-            size = { height = 0.25 },
-            wo = {
-              winbar = false,
-              winhighlight = 'Normal:OpencodeBackground',
-            },
-          },
           {
             title = 'LSP (Trouble)',
             ft = 'trouble',
@@ -102,13 +76,6 @@ return {
             end,
             open = 'Trouble lsp toggle focus=false win.position=right',
           },
-          {
-            title = 'neotest-summary',
-            ft = 'neotest-summary',
-            open = 'Neotest summary',
-            size = { width = 0.20 },
-          },
-          { title = 'Grug Far', ft = 'grug-far', size = { width = 0.4 } },
         },
         bottom = {
           {
@@ -163,29 +130,7 @@ return {
               local win_trouble = vim.w[win].trouble
               return win_trouble and win_trouble.mode == 'todo'
             end,
-            open = 'Trouble loclist toggle',
-          },
-          {
-            title = '󰻞 Notifications',
-            ft = 'noice',
-            filter = function(buf, win)
-              local is_not_floating = vim.api.nvim_win_get_config(win).relative == ''
-              local is_no_file = vim.bo[buf].buftype == 'nofile'
-              return is_no_file and is_not_floating
-            end,
-            open = 'Noice',
-          },
-          {
-            title = 'neotest-panel',
-            ft = 'neotest-output-panel',
-            size = { height = 0.25 },
-            open = 'Neotest output-panel',
-          },
-          {
-            title = 'overseer',
-            ft = 'OverseerList',
-            open = 'OverseerToggle!',
-            size = { width = 0.15 },
+            open = 'Trouble todo toggle',
           },
           { ft = 'qf', title = '󰁨 QuickFix' },
           {
@@ -196,8 +141,6 @@ return {
               return vim.bo[buf].buftype == 'help'
             end,
           },
-          { title = 'Spectre', ft = 'spectre_panel', size = { height = 0.4 } },
-          { title = 'Neotest Output', ft = 'neotest-output-panel', size = { height = 15 } },
         },
         keys = {
           -- increase width
@@ -245,50 +188,6 @@ return {
         })
       end
       return opts
-    end,
-  },
-  {
-    'lucobellic/edgy-group.nvim',
-    dependencies = { 'folke/edgy.nvim' },
-    keys = {
-      {
-        '<leader>;',
-        function()
-          require('edgy-group.stl').pick()
-        end,
-        desc = 'Edgy Group Pick',
-        mode = { 'n', 'v' },
-      },
-    },
-    opts = {
-      groups = {
-        left = {
-          { icon = ' ', titles = { 'Explorer', 'Outline' }, pick_key = 'e' },
-          { icon = 'AI ', titles = { 'opencode_output', 'opencode' }, pick_key = 'a' },
-        },
-      },
-      statusline = {
-        clickable = true,
-        colored = true,
-        colors = {
-          active = 'Identifier',
-          inactive = 'Directory',
-          pick_active = 'FlashLabel',
-          pick_inactive = 'FlashLabel',
-        },
-        pick_key_pose = 'right_separator',
-        pick_function = function(key)
-          -- Use upper case to focus all element of the selected group while closing other (disable toggle)
-          local toggle = not key:match '%u'
-          local edgy_group = require 'edgy-group'
-          for _, group in ipairs(edgy_group.get_groups_by_key(key:lower())) do
-            pcall(edgy_group.open_group_index, group.position, group.index, toggle)
-          end
-        end,
-      },
-    },
-    config = function(_, opts)
-      require('edgy-group').setup(opts)
     end,
   },
 }

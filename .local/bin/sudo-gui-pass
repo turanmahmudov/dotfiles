@@ -1,3 +1,19 @@
 #!/bin/sh
+set -eu
 
-zenity --password --title="Enter your sudo password" 2>/dev/null
+reply_fifo=$(mktemp -u "$XDG_RUNTIME_DIR/askpass.XXXXXX")
+mkfifo -m 600 "$reply_fifo"
+trap 'rm -f "$reply_fifo"' EXIT
+trap 'qs ipc call askpass cancel "$reply_fifo" >/dev/null 2>&1 || true; exit 1' INT TERM HUP
+
+status=$(qs ipc call askpass request "${1:-Password}" "$reply_fifo" 2>/dev/null) || {
+    echo "sudo-gui-pass: quickshell is not running" >&2
+    exit 1
+}
+if [ "$status" != "ok" ]; then
+    echo "sudo-gui-pass: $status" >&2
+    exit 1
+fi
+
+IFS= read -r password 2>/dev/null < "$reply_fifo" || exit 1
+printf '%s\n' "$password"

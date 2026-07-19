@@ -11,6 +11,10 @@ autoload -Uz $ZFUNCDIR/*(.:t)
 
 [[ ! -f ${ZDOTDIR:-$HOME}/.zstyles ]] || source ${ZDOTDIR:-$HOME}/.zstyles
 
+if (( $+commands[mise] )); then
+  eval "$(mise activate zsh)"
+fi
+
 source ~/.antidote/antidote.zsh
 antidote load
 

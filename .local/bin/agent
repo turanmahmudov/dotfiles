@@ -1,0 +1,199 @@
+#!/bin/sh
+# The state of the coding agents that run in tmux panes.
+#
+#   agent report <name> working|blocked|done|gone   an agent reports itself
+#   agent jump                                      pick one from a list and go to it
+#   agent list                                      print the live agents
+#
+# The Claude Code plugin and the opencode plugin call report. tmux only shows what they wrote.
+# One line per agent: pane, agent, state, pid, title, place.
+# No field may be empty, because the shell folds repeated tabs into one separator on read.
+set -eu
+
+file=${XDG_RUNTIME_DIR:-/tmp}/agents.tsv
+tab=$(printf '\t')
+
+read_field() {
+    awk -F'\t' -v want="$1" -v column="$2" '$1 == want { print $column }' "$file" 2>/dev/null || true
+}
+
+# The first agent process above the caller. The hook runs under a short lived shell, and
+# this id stays the same across reports, which is how a dead agent is recognised later.
+resolve_pid() {
+    resolved=$PPID
+    walk=$PPID
+    level=0
+    while [ "$level" -lt 6 ] && [ "$walk" -gt 1 ]; do
+        case $(ps -o comm= -p "$walk" 2>/dev/null || true) in
+        "$1" | "$1.exe")
+            resolved=$walk
+            break
+            ;;
+        esac
+        walk=$(ps -o ppid= -p "$walk" 2>/dev/null | tr -d ' ' || true)
+        [ -n "$walk" ] || break
+        level=$((level + 1))
+    done
+    printf '%s\n' "$resolved"
+}
+
+report() {
+    agent=${1:-}
+    state=${2:-}
+    pane=${TMUX_PANE:-}
+    [ -n "$agent" ] && [ -n "$state" ] && [ -n "$pane" ] || exit 0
+    command -v tmux >/dev/null 2>&1 || exit 0
+
+    pid=$(resolve_pid "$agent")
+    title=${PWD##*/}
+    place=$(tmux display -p -t "$pane" '#{session_name}:#{window_index}' 2>/dev/null || true)
+
+    {
+        keep_live "$pane"
+        if [ "$state" != gone ]; then
+            printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$pane" "$agent" "$state" "$pid" "${title:--}" "${place:--}"
+        fi
+    } >"$file.$$"
+    mv -f "$file.$$" "$file"
+
+    if [ "$state" = gone ]; then
+        tmux set -p -t "$pane" -u @agent_state 2>/dev/null || true
+        tmux set -p -t "$pane" -u @agent_name 2>/dev/null || true
+    else
+        tmux set -p -t "$pane" @agent_state "$state" 2>/dev/null || true
+        tmux set -p -t "$pane" @agent_name "$agent" 2>/dev/null || true
+    fi
+    sync_window "$pane"
+    tmux refresh-client -S 2>/dev/null || true
+}
+
+# A window can hold more than one agent, and the mark has to speak for all of them,
+# so it takes the state that asks for the most attention.
+sync_window() {
+    worst=$(tmux list-panes -t "$1" -F '#{@agent_state}' -f '#{@agent_name}' 2>/dev/null |
+        awk '
+            BEGIN { rank["done"] = 1; rank["working"] = 2; rank["blocked"] = 3 }
+            rank[$1] > best { best = rank[$1]; state = $1 }
+            END { print state }')
+    if [ -n "$worst" ]; then
+        tmux set -w -t "$1" @agent_state "$worst" 2>/dev/null || true
+    else
+        tmux set -w -t "$1" -u @agent_state 2>/dev/null || true
+    fi
+}
+
+# Every agent that still has a process, except the one named by the argument.
+# The read names carry a prefix because a function shares the caller's variables here.
+keep_live() {
+    [ -f "$file" ] || return 0
+    while IFS="$tab" read -r old_pane old_agent old_state old_pid old_title old_place; do
+        [ -n "$old_pane" ] || continue
+        [ "$old_pane" != "${1:-}" ] || continue
+        kill -0 "$old_pid" 2>/dev/null || continue
+        printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$old_pane" "$old_agent" "$old_state" "$old_pid" "$old_title" "$old_place"
+    done <"$file"
+}
+
+# An agent reports itself only once it does something, so one that was started and left
+# alone is in no row yet. The panes say which agents exist, and a pane that reported
+# nothing is added as done, which is the state that asks for no attention.
+merge_panes() {
+    reported=$(cat)
+    printf '%s\n' "$reported"
+    tmux list-panes -a -F "#{pane_id}${tab}#{pane_current_command}${tab}#{pane_current_path}${tab}#{session_name}:#{window_index}${tab}#{pane_pid}" 2>/dev/null |
+        while IFS="$tab" read -r pane program path place pane_pid; do
+            case $program in
+            claude | opencode | opencode.exe) ;;
+            *) continue ;;
+            esac
+            printf '%s\n' "$reported" | cut -f1 | grep -qx "$pane" && continue
+            printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$pane" "${program%.exe}" done "$pane_pid" "${path##*/}" "$place"
+        done
+}
+
+# An agent that is killed cannot report its own end, so the list drops the rows of dead
+# processes, and it rewrites the file only when a row went.
+list() {
+    command -v tmux >/dev/null 2>&1 || exit 0
+    live=$(keep_live "")
+    if [ -f "$file" ] && [ "$live" != "$(cat "$file")" ]; then
+        if [ -n "$live" ]; then
+            printf '%s\n' "$live" >"$file.$$"
+        else
+            : >"$file.$$"
+        fi
+        mv -f "$file.$$" "$file"
+    fi
+    printf '%s\n' "$live" | merge_panes | awk 'NF'
+
+}
+
+focus() {
+    pane=${1:-}
+    client=${2:-}
+    [ -n "$pane" ] || exit 0
+
+    # Going to the agent answers the question the waiting mark asks, so the mark drops here.
+    if [ -f "$file" ]; then
+        awk -F'\t' -v OFS='\t' -v want="$pane" \
+            '$1 == want && $3 == "blocked" { $3 = "done" } { print }' "$file" >"$file.$$" &&
+            mv -f "$file.$$" "$file"
+    fi
+    if [ "$(tmux show -p -t "$pane" -qv @agent_state 2>/dev/null || true)" = blocked ]; then
+        tmux set -p -t "$pane" @agent_state "done" 2>/dev/null || true
+        sync_window "$pane"
+        tmux refresh-client -S 2>/dev/null || true
+    fi
+
+    session=$(tmux display -p -t "$pane" '#{session_name}' 2>/dev/null || true)
+    [ -n "$session" ] || exit 0
+    [ -n "$client" ] || client=$(tmux list-clients -F "#{client_name}${tab}#{client_session}" 2>/dev/null |
+        awk -F'\t' -v want="$session" '$2 == want { print $1; exit }')
+    [ -n "$client" ] || client=$(tmux list-clients -F '#{client_name}' 2>/dev/null | head -1)
+    [ -n "$client" ] || exit 0
+    tmux switch-client -c "$client" -t "$session" 2>/dev/null || true
+    tmux select-window -c "$client" -t "$pane" 2>/dev/null || true
+    tmux select-pane -t "$pane" 2>/dev/null || true
+}
+
+# The live agents in a menu. It prints the row of the chosen one, and the pane comes first.
+pick() {
+    rows=$(list | awk -F'\t' '
+        BEGIN {
+            color["blocked"] = "\033[33m"; mark["blocked"] = "●"
+            color["working"] = "\033[32m"; mark["working"] = "◐"
+            color["done"] = "\033[34m"; mark["done"] = "✓"
+        }
+        { printf "%s\t%s%s %-7s\033[0m %-9s %s %s\n", $1, color[$3], mark[$3], $3, $2, $5, $6 }')
+    [ -n "$rows" ] || return 1
+    printf '%s\n' "$rows" |
+        fzf --ansi --delimiter="$tab" --with-nth=2.. --no-sort --header="go to agent" || true
+}
+
+# A popup is no client of its own, and tmux resolves the current client of a popup to
+# whichever client it likes. TMUX names the session of the client that opened it, and
+# that is the screen that asked, which matters as soon as a second client is attached.
+resolve_client() {
+    want=$(printf '%s' "${TMUX:-}" | awk -F, '{ print $3 }')
+    [ -n "$want" ] || return 0
+    tmux list-clients -F "#{client_name}${tab}#{session_id}" 2>/dev/null |
+        awk -F'\t' -v want="\$$want" '$2 == want { print $1; exit }'
+}
+
+jump() {
+    selected=$(pick) || exit 0
+    [ -n "$selected" ] || exit 0
+    focus "${selected%%"$tab"*}" "$(resolve_client)"
+}
+
+command=${1:-}
+[ "$#" -eq 0 ] || shift
+case $command in
+report) report "$@" ;;
+jump) jump ;;
+list) list ;;
+*)
+    echo "usage: ${0##*/} report <name> <state> | jump | list" >&2
+    exit 1
+    ;;
+esac

@@ -1,4 +1,5 @@
 #!/bin/sh
+set -eu
 # Miscellaneous System Configuration
 
 # Disable Bluetooth Handsfree Auto-Switch
@@ -18,16 +19,42 @@ if [ ! -f "$NM_POWERSAVE_CONF" ]; then
     sudo systemctl restart NetworkManager
 fi
 
-# Replace sudo-rs with legacy sudo
-sudo update-alternatives --set sudo /usr/bin/sudo.ws
+# Load i2c-dev at boot (ddcutil needs it for external-monitor brightness over DDC/CI)
+I2C_CONF="/etc/modules-load.d/i2c-dev.conf"
+if [ ! -f "$I2C_CONF" ]; then
+    echo "Enabling i2c-dev module for ddcutil..."
+    echo 'i2c-dev' | sudo tee "$I2C_CONF" >/dev/null
+    sudo modprobe i2c-dev 2>/dev/null || true
+fi
 
-# Add globalprotectcallback handler
-xdg-mime default gp-vpn-callback.desktop x-scheme-handler/globalprotectcallback
-update-desktop-database ~/.local/share/applications
+# Disable IPv6
+IPV6_CONF="/etc/sysctl.d/99-disable-ipv6.conf"
+if [ ! -f "$IPV6_CONF" ]; then
+    echo "Disabling IPv6..."
+    printf 'net.ipv6.conf.all.disable_ipv6 = 1\nnet.ipv6.conf.default.disable_ipv6 = 1\n' | sudo tee "$IPV6_CONF" >/dev/null
+    sudo sysctl --load "$IPV6_CONF" >/dev/null
+fi
+
+# Disable Ubuntu telemetry
+if command -v ubuntu-insights >/dev/null 2>&1; then
+    ubuntu-insights consent -s=false --quiet
+    systemctl --user mask ubuntu-insights-collect.timer ubuntu-insights-upload.timer
+fi
+if command -v ubuntu-report >/dev/null 2>&1 && [ ! -d "$HOME/.cache/ubuntu-report" ]; then
+    ubuntu-report send no
+fi
+if systemctl list-unit-files whoopsie.path >/dev/null 2>&1; then
+    sudo systemctl mask --now whoopsie.path whoopsie.service
+fi
+
+# Replace sudo-rs with legacy sudo
+if [ -x /usr/bin/sudo.ws ]; then
+    sudo update-alternatives --set sudo /usr/bin/sudo.ws
+fi
 
 # systemd rejects loading units whose symlink target contains '##'
 SYSTEMD_USER_DIR="$HOME/.config/systemd/user"
-for unit in swayosd-server.service gnome-keyring-ssh.service; do
+for unit in gnome-keyring-ssh.service; do
     path="$SYSTEMD_USER_DIR/$unit"
     if [ -L "$path" ]; then
         src="$(readlink -f "$path")"
@@ -36,5 +63,5 @@ for unit in swayosd-server.service gnome-keyring-ssh.service; do
     fi
 done
 systemctl --user daemon-reload
-systemctl --user enable --now swayosd-server.service
 systemctl --user enable --now vicinae.service
+systemctl --user enable syncthing.service

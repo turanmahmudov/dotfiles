@@ -8,15 +8,14 @@ alias vim=nvim
 alias vi=nvim
 alias v=nvim
 
+alias lg=lazygit
+
 alias ll='ls -lh'
 alias la='ls -lAh'
 alias ldot='ls -ld .*'
 
 alias quit='exit'
 alias cd..='cd ..'
-
-alias fd='find . -type d -name'
-alias ff='find . -type f -name'
 
 # url encode/decode
 alias urldecode='python3 -c "import sys, urllib.parse as ul; \
@@ -36,4 +35,4 @@ alias tlist='tmux list-sessions'
 
 alias npm-ls='npm list -g --depth 0'
 
-alias claude='CLAUDE_CODE_DISABLE_KITTY_KEYBOARD=1 env -u ANTHROPIC_BASE_URL claude'
+alias claude='CLAUDE_CODE_DISABLE_KITTY_KEYBOARD=1 DISABLE_AUTOUPDATER=1 env -u ANTHROPIC_BASE_URL claude'

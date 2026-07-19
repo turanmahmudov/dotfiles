@@ -1,0 +1,7 @@
+#!/bin/sh
+# Pick an entry from the cliphist history and put it back on the clipboard.
+set -eu
+
+entry=$(cliphist list | vicinae dmenu --no-section --placeholder "Clipboard history") || exit 0
+[ -n "$entry" ] || exit 0
+printf '%s\n' "$entry" | cliphist decode | wl-copy

@@ -30,6 +30,7 @@ vim.opt.breakindent = true
 
 -- Save undo history
 vim.opt.undofile = true
+vim.opt.autoread = true
 
 -- Case-insensitive searching UNLESS \C or one or more capital letters in the search term
 vim.opt.ignorecase = true
@@ -55,7 +56,6 @@ vim.opt.splitbelow = true
 vim.opt.list = true
 vim.opt.listchars = {
   tab = '→ ', -- Tab character
-  trail = '·', -- Trailing spaces
   nbsp = '␣', -- Non-breaking space
   extends = '›', -- Line continues beyond screen (right)
   precedes = '‹', -- Line continues beyond screen (left)
@@ -70,6 +70,8 @@ vim.opt.cursorline = true
 
 -- Minimal number of screen lines to keep above and below the cursor.
 vim.opt.scrolloff = 10
+vim.opt.smoothscroll = true
+vim.o.winborder = 'rounded'
 
 -- if performing an operation that would fail due to unsaved changes in the buffer (like `:q`),
 -- instead raise a dialog asking if you wish to save the current file(s)
@@ -94,7 +96,7 @@ vim.o.foldlevel = 99
 vim.o.foldlevelstart = 99
 vim.o.foldenable = true
 vim.o.foldmethod = 'expr'
-vim.o.foldexpr = 'v:lua.vim.lsp.foldexpr()'
+vim.o.foldexpr = "v:lua.require'config.folds'.calculateFoldExpr()"
 
 vim.opt.tabstop = 4 -- Number of spaces a <Tab> counts for
 vim.opt.shiftwidth = 4 -- Number of spaces for each indent
@@ -103,6 +105,9 @@ vim.opt.expandtab = true -- Use spaces instead of tabs
 
 local severity = vim.diagnostic.severity
 vim.diagnostic.config {
+  severity_sort = true,
+  virtual_text = false,
+  virtual_lines = { current_line = true },
   signs = {
     text = { [severity.ERROR] = '', [severity.WARN] = '', [severity.INFO] = '', [severity.HINT] = '' },
   },
