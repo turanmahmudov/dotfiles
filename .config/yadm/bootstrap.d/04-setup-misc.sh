@@ -26,6 +26,14 @@ if [ ! -f "$I2C_CONF" ]; then
     sudo modprobe i2c-dev 2>/dev/null || true
 fi
 
+# Disable IPv6
+IPV6_CONF="/etc/sysctl.d/99-disable-ipv6.conf"
+if [ ! -f "$IPV6_CONF" ]; then
+    echo "Disabling IPv6..."
+    printf 'net.ipv6.conf.all.disable_ipv6 = 1\nnet.ipv6.conf.default.disable_ipv6 = 1\n' | sudo tee "$IPV6_CONF" >/dev/null
+    sudo sysctl --load "$IPV6_CONF" >/dev/null
+fi
+
 # Replace sudo-rs with legacy sudo
 sudo update-alternatives --set sudo /usr/bin/sudo.ws
 
