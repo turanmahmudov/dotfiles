@@ -10,17 +10,26 @@ PanelPage {
   onSwitchToggled: Network.toggleWifi()
 
   property string passwordSsid: ""
+  property string passwordDraft: ""
+  property string openSsid: ""
 
   function activate(net) {
     if (net.connected) {
-      Network.disconnectWifi()
+      panel.openSsid = (panel.openSsid === net.name) ? "" : net.name
       return
     }
     if (net.known || !Network.isSecured(net)) {
       Network.connectKnown(net)
       return
     }
+    panel.passwordDraft = ""
     panel.passwordSsid = (panel.passwordSsid === net.name) ? "" : net.name
+  }
+
+  function submitPassword(net) {
+    Network.connectWithPassword(net, panel.passwordDraft)
+    panel.passwordDraft = ""
+    panel.passwordSsid = ""
   }
 
   // Scanning only while the panel is open; NetworkManager pushes updates.
@@ -30,6 +39,7 @@ PanelPage {
   Row {
     width: parent.width
     spacing: Style.space
+    visible: Network.state !== "wifi"
 
     Icon {
       anchors.verticalCenter: parent.verticalCenter
@@ -68,7 +78,7 @@ PanelPage {
       id: netHeader
       anchors.left: parent.left
       anchors.top: parent.top
-      topPadding: Style.space
+      topPadding: Network.state === "wifi" ? 0 : Style.space
       bottomPadding: 0
       text: "Networks"
     }
@@ -91,12 +101,10 @@ PanelPage {
         onRunningChanged: if (!running) netScanIcon.rotation = 0
       }
 
-      MouseArea {
+      StateLayer {
         id: netScan
-        anchors.fill: parent
         anchors.margins: -6
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
+        radius: Style.radiusSmall
         onClicked: Network.requestScan()
       }
     }
@@ -120,79 +128,172 @@ PanelPage {
         id: netRow
         required property var modelData
         readonly property bool secured: Network.isSecured(modelData)
+        readonly property string failure: Network.failures[modelData.name] || ""
+        readonly property bool open: panel.openSsid === modelData.name && modelData.known
+        property bool autoconnect: Network.isAutoconnect(modelData)
         width: parent.width
         spacing: Style.spaceTight
+
+        function refreshAutoconnect() {
+          netRow.autoconnect = Network.isAutoconnect(netRow.modelData)
+        }
+
+        Connections {
+          target: netRow.modelData
+          function onConnectionFailed(reason) {
+            Network.recordFailure(netRow.modelData, reason)
+            if (Network.isPasswordFailure(reason) && Network.isSecured(netRow.modelData)) {
+              panel.passwordDraft = ""
+              panel.passwordSsid = netRow.modelData.name
+            }
+          }
+        }
+
+        Connections {
+          target: Network.findSettings(netRow.modelData)
+          function onSettingsChanged() {
+            netRow.refreshAutoconnect()
+          }
+        }
 
         ListRow {
           iconName: Icons.wifi("wifi", Math.round(netRow.modelData.signalStrength * 100))
           label: netRow.modelData.name
+          sublabel: {
+            if (netRow.failure.length > 0)
+              return netRow.failure
+            return (netRow.modelData.connected && Network.state === "wifi") ? Network.ipAddress : ""
+          }
           active: netRow.modelData.connected
           value: {
             if (netRow.modelData.stateChanging)
-              return "…"
+              return netRow.modelData.connected ? "Disconnecting…" : "Connecting…"
+            if (netRow.failure.length > 0)
+              return "Failed"
             if (netRow.modelData.connected)
               return "Connected"
             return netRow.modelData.known ? "Saved" : ""
           }
-          valueColor: Theme.fgDim
-          valueIconName: netRow.secured ? "shield" : ""
+          valueColor: netRow.failure.length > 0 ? Theme.urgent : Theme.fgDim
+          valueIconName: netRow.secured ? "lock" : ""
           valueIconColor: Theme.fgDim
+          hasDetail: netRow.modelData.known
+          detailOpen: netRow.open || panel.passwordSsid === netRow.modelData.name
           onClicked: panel.activate(netRow.modelData)
-          onRightClicked: if (netRow.modelData.known) Network.forget(netRow.modelData)
-        }
+          onDetailRequested: {
+            netRow.refreshAutoconnect()
+            panel.openSsid = netRow.open ? "" : netRow.modelData.name
+          }
 
-        Rectangle {
-          width: parent.width
-          height: 34
-          radius: Style.radiusSmall
-          color: Theme.alpha(Theme.fg, Style.cardAlpha)
-          visible: panel.passwordSsid === netRow.modelData.name
+          DetailRow {
+            visible: netRow.modelData.known
+            inset: 34
+            label: "Auto-connect"
+            hasSwitch: true
+            checked: netRow.autoconnect
+            onClicked: Network.setAutoconnect(netRow.modelData, !netRow.autoconnect)
+          }
 
-          TextInput {
-            id: pwInput
-            anchors.left: parent.left
-            anchors.right: goBtn.left
-            anchors.leftMargin: 10
-            anchors.rightMargin: 6
-            anchors.verticalCenter: parent.verticalCenter
-            echoMode: TextInput.Password
-            color: Theme.fg
-            font.family: Style.fontFamily
-            font.pixelSize: Style.fontBody
-            clip: true
-            focus: parent.visible
-            onVisibleChanged: if (visible) forceActiveFocus()
-            onAccepted: {
-              Network.connectWithPassword(netRow.modelData, text)
-              text = ""
-              panel.passwordSsid = ""
-            }
-
-            Text {
-              anchors.fill: parent
-              verticalAlignment: Text.AlignVCenter
-              visible: pwInput.text.length === 0
-              text: "Password…"
-              color: Theme.fgDim
-              font: pwInput.font
+          DetailRow {
+            visible: netRow.modelData.connected
+            inset: 34
+            label: "Disconnect"
+            onClicked: {
+              panel.openSsid = ""
+              Network.disconnectWifi()
             }
           }
 
-          Icon {
-            id: goBtn
-            anchors.right: parent.right
-            anchors.rightMargin: 10
-            anchors.verticalCenter: parent.verticalCenter
-            size: Style.iconSmall
-            name: "check-check"
-            color: Theme.accent
-            MouseArea {
+          DetailRow {
+            visible: netRow.modelData.known
+            inset: 34
+            label: "Forget network"
+            confirmLabel: "Click again to forget"
+            danger: true
+            onClicked: {
+              panel.openSsid = ""
+              Network.forget(netRow.modelData)
+            }
+          }
+
+          Item {
+            width: parent.width
+            height: Style.rowHeight + 8
+            visible: !netRow.modelData.known || panel.passwordSsid === netRow.modelData.name
+
+            Rectangle {
+              anchors.left: parent.left
+              anchors.right: parent.right
+              anchors.leftMargin: 34
+              anchors.top: parent.top
+              height: 1
+              color: Theme.alpha(Theme.fg, Style.cardBorderAlpha)
+            }
+
+            Rectangle {
               anchors.fill: parent
-              cursorShape: Qt.PointingHandCursor
-              onClicked: {
-                Network.connectWithPassword(netRow.modelData, pwInput.text)
-                pwInput.text = ""
-                panel.passwordSsid = ""
+              anchors.leftMargin: 34
+              anchors.rightMargin: 8
+              anchors.topMargin: 8
+              anchors.bottomMargin: 8
+              radius: Style.radiusSmall - 2
+              color: Theme.alpha(Theme.bg, 0.5)
+              border.width: 1
+              border.color: pwInput.activeFocus
+                ? Theme.alpha(Theme.accent, 0.5)
+                : Theme.alpha(Theme.fg, Style.surfaceBorderAlpha)
+
+              TextInput {
+                id: pwInput
+                anchors.left: parent.left
+                anchors.right: goBtn.left
+                anchors.leftMargin: 9
+                anchors.rightMargin: 6
+                anchors.verticalCenter: parent.verticalCenter
+                echoMode: TextInput.Password
+                color: Theme.fg
+                font.family: Style.fontFamily
+                font.pixelSize: Style.fontLabel
+                clip: true
+                focus: parent.visible
+                onTextChanged: panel.passwordDraft = text
+                onVisibleChanged: {
+                  if (!visible)
+                    return
+                  text = panel.passwordDraft
+                  forceActiveFocus()
+                }
+                Component.onCompleted: {
+                  text = panel.passwordDraft
+                  if (visible)
+                    forceActiveFocus()
+                }
+                onAccepted: panel.submitPassword(netRow.modelData)
+
+                Text {
+                  anchors.fill: parent
+                  verticalAlignment: Text.AlignVCenter
+                  visible: pwInput.text.length === 0
+                  text: "Password"
+                  color: Theme.fgDim
+                  font: pwInput.font
+                }
+              }
+
+              Icon {
+                id: goBtn
+                anchors.right: parent.right
+                anchors.rightMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+                size: Style.iconSmall
+                name: "check"
+                color: pwInput.text.length > 0 ? Theme.accent : Theme.fgDim
+
+                StateLayer {
+                  anchors.margins: -4
+                  radius: 6
+                  onClicked: panel.submitPassword(netRow.modelData)
+                }
               }
             }
           }

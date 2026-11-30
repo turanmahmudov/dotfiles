@@ -63,9 +63,8 @@ Rectangle {
       Quickshell.execDetached(["xdg-open", String(target)])
   }
 
-  MouseArea {
-    anchors.fill: parent
-    cursorShape: Qt.PointingHandCursor
+  StateLayer {
+    radius: card.radius
     onClicked: {
       card.invokeDefault()
       card.openHintTarget()
@@ -73,14 +72,10 @@ Rectangle {
     }
   }
 
-  HoverHandler {
-    id: cardHover
-  }
-
   width: cardWidth
   implicitHeight: Math.max(hasImage ? 60 : 0, col.implicitHeight + 20)
   radius: Style.radius
-  color: cardHover.hovered ? Theme.alpha(Theme.bgAlt2, Style.surfaceAlpha) : Theme.alpha(Theme.bgAlt, Style.surfaceAlpha)
+  color: Theme.alpha(Theme.bgAlt, Style.surfaceAlpha)
   border.color: critical ? Theme.urgent : Theme.alpha(Theme.fg, 0.12)
   border.width: 1
 
@@ -106,12 +101,10 @@ Rectangle {
     size: Style.iconTiny
     name: "x"
     color: closeArea.containsMouse ? Theme.fg : Theme.fgDim
-    MouseArea {
+    StateLayer {
       id: closeArea
-      anchors.fill: parent
       anchors.margins: -6
-      hoverEnabled: true
-      cursorShape: Qt.PointingHandCursor
+      radius: 6
       onClicked: Notifications.dismiss(card.notif)
     }
   }
@@ -211,7 +204,7 @@ Rectangle {
           implicitWidth: actLabel.implicitWidth + 20
           height: 26
           radius: Style.radiusSmall
-          color: actArea.containsMouse ? Theme.alpha(Theme.fg, 0.15) : Theme.alpha(Theme.fg, 0.08)
+          color: Theme.alpha(Theme.fg, 0.08)
 
           Text {
             id: actLabel
@@ -222,11 +215,7 @@ Rectangle {
             font.pixelSize: Style.fontBody
           }
 
-          MouseArea {
-            id: actArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
+          StateLayer {
             onClicked: {
               actBtn.modelData.invoke()
               Notifications.dismiss(card.notif)

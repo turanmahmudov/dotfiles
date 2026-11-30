@@ -2,7 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Ui
 
-Column {
+Item {
   id: stream
 
   property var node: null
@@ -13,14 +13,11 @@ Column {
 
   property bool listOpen: false
 
-  width: parent ? parent.width : 0
-  spacing: Style.spaceTight
+  signal listRequested(bool open)
 
-  function resolveDeviceLabel(node) {
-    if (!node)
-      return "No device"
-    return node.description || node.nickname || node.name
-  }
+  width: parent ? parent.width : 0
+  implicitHeight: header.height + volumeLine.height + deviceList.height
+  height: implicitHeight
 
   // The description repeats the whole controller name, which does not fit on
   // the collapsed row. The nickname is the part that names the device.
@@ -31,27 +28,56 @@ Column {
   }
 
   Rectangle {
-    width: parent.width
-    height: 32
+    anchors.fill: parent
     radius: Style.radiusSmall
-    color: stream.listOpen
-      ? Theme.alpha(Theme.accent, headerArea.containsMouse ? 0.24 : 0.16)
-      : Theme.alpha(Theme.fg, headerArea.containsMouse ? Style.cardHoverAlpha : Style.cardAlpha)
+    color: Theme.alpha(Theme.fg, Style.cardAlpha)
+    border.width: 1
+    border.color: Theme.alpha(Theme.fg, Style.cardBorderAlpha)
+  }
 
-    Behavior on color {
-      ColorAnimation {
-        duration: Style.animFast
-      }
+  Item {
+    id: header
+    width: parent.width
+    height: 30
+
+    Text {
+      anchors.left: parent.left
+      anchors.leftMargin: 10
+      anchors.right: deviceLabel.left
+      anchors.rightMargin: 12
+      anchors.bottom: parent.bottom
+      anchors.bottomMargin: 2
+      elide: Text.ElideRight
+      text: Audio.resolveStreamLabel(stream.node)
+      color: Theme.fg
+      font.family: Style.fontFamily
+      font.pixelSize: Style.fontLabel
+      font.bold: true
+    }
+
+    Text {
+      id: deviceLabel
+      anchors.right: chevron.left
+      anchors.rightMargin: 2
+      anchors.verticalCenter: chevron.verticalCenter
+      width: Math.min(implicitWidth, stream.width * 0.5)
+      horizontalAlignment: Text.AlignRight
+      elide: Text.ElideRight
+      text: stream.resolveShortDeviceLabel(stream.device)
+      color: stream.listOpen ? Theme.accent : Theme.fgDim
+      font.family: Style.fontFamily
+      font.pixelSize: Style.fontCaption
     }
 
     Icon {
       id: chevron
-      anchors.left: parent.left
-      anchors.leftMargin: 10
-      anchors.verticalCenter: parent.verticalCenter
-      name: "chevron-right"
-      color: stream.listOpen ? Theme.accent : Theme.fgDim
+      anchors.right: parent.right
+      anchors.rightMargin: 10
+      anchors.bottom: parent.bottom
+      anchors.bottomMargin: 2
       size: Style.iconTiny
+      name: "chevron-right"
+      color: (headerArea.containsMouse || stream.listOpen) ? Theme.accent : Theme.fgDim
       rotation: stream.listOpen ? 90 : 0
 
       Behavior on rotation {
@@ -62,67 +88,34 @@ Column {
       }
     }
 
-    Text {
-      id: appLabel
-      anchors.left: chevron.right
-      anchors.leftMargin: 8
-      anchors.right: deviceLabel.left
-      anchors.rightMargin: 12
-      anchors.verticalCenter: parent.verticalCenter
-      elide: Text.ElideRight
-      text: Audio.resolveStreamLabel(stream.node)
-      color: stream.listOpen ? Theme.accent : Theme.fg
-      font.family: Style.fontFamily
-      font.pixelSize: Style.fontBody
-    }
-
-    Text {
-      id: deviceLabel
-      anchors.right: parent.right
-      anchors.rightMargin: 12
-      anchors.verticalCenter: parent.verticalCenter
-      width: Math.min(implicitWidth, stream.width * 0.5)
-      horizontalAlignment: Text.AlignRight
-      elide: Text.ElideRight
-      text: stream.resolveShortDeviceLabel(stream.device)
-      color: Theme.fgDim
-      font.family: Style.fontFamily
-      font.pixelSize: Style.fontCaption
-      opacity: stream.listOpen ? 0 : 1
-
-      Behavior on opacity {
-        NumberAnimation {
-          duration: Style.animFast
-        }
-      }
-    }
-
-    MouseArea {
+    StateLayer {
       id: headerArea
-      anchors.fill: parent
-      hoverEnabled: true
-      cursorShape: Qt.PointingHandCursor
-      onClicked: stream.listOpen = !stream.listOpen
+      anchors.margins: 1
+      bottomLeftRadius: 0
+      bottomRightRadius: 0
+      onClicked: stream.listRequested(!stream.listOpen)
     }
   }
 
   Item {
+    id: volumeLine
+    y: header.height
     width: parent.width
-    height: 24
-    visible: stream.ready
+    height: stream.ready ? 32 : 6
 
     Icon {
       id: volIcon
       anchors.left: parent.left
-      anchors.leftMargin: 12
+      anchors.leftMargin: 10
       anchors.verticalCenter: parent.verticalCenter
+      visible: stream.ready
       name: Icons.volume(stream.ready && stream.node.audio.muted, stream.ready ? stream.node.audio.volume : 0)
       color: (stream.ready && stream.node.audio.muted) ? Theme.fgDim : Theme.fg
       size: Style.iconSmall
 
-      MouseArea {
-        anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
+      StateLayer {
+        anchors.margins: -4
+        radius: 6
         onClicked: if (stream.ready) stream.node.audio.muted = !stream.node.audio.muted
       }
     }
@@ -130,8 +123,9 @@ Column {
     Text {
       id: volValue
       anchors.right: parent.right
-      anchors.rightMargin: 12
+      anchors.rightMargin: 10
       anchors.verticalCenter: parent.verticalCenter
+      visible: stream.ready
       width: 34
       horizontalAlignment: Text.AlignRight
       text: Math.round((stream.ready ? stream.node.audio.volume : 0) * 100) + "%"
@@ -146,6 +140,7 @@ Column {
       anchors.leftMargin: 10
       anchors.rightMargin: 9
       anchors.verticalCenter: parent.verticalCenter
+      visible: stream.ready
       value: stream.ready ? stream.node.audio.volume : 0
       onMoved: (v) => {
         if (stream.ready)
@@ -154,64 +149,24 @@ Column {
     }
   }
 
-  Item {
-    id: deviceClip
-    width: parent.width
-    clip: true
-    visible: height > 0.5
-    height: stream.listOpen ? deviceColumn.implicitHeight : 0
-    opacity: stream.listOpen ? 1 : 0
-
-    Behavior on opacity {
-      NumberAnimation {
-        duration: Style.animFast
-      }
-    }
-
-    Column {
-      id: deviceColumn
-      width: parent.width
-      spacing: Style.spaceTight
+  Reveal {
+    id: deviceList
+    y: header.height + volumeLine.height
+    open: stream.listOpen
+    bodySpacing: 0
 
     Repeater {
       model: stream.devices
 
-      delegate: Rectangle {
-        id: deviceRow
+      delegate: DetailRow {
         required property var modelData
-        readonly property bool active: stream.device && modelData && stream.device.id === modelData.id
-        width: parent.width
-        height: 28
-        radius: Style.radiusSmall
-        color: deviceRow.active
-          ? Theme.alpha(Theme.accent, deviceArea.containsMouse ? Style.cardActiveHoverAlpha : Style.cardActiveAlpha)
-          : Theme.alpha(Theme.fg, deviceArea.containsMouse ? Style.cardHoverAlpha : Style.cardAlpha)
-
-        Text {
-          anchors.left: parent.left
-          anchors.right: parent.right
-          anchors.leftMargin: 20
-          anchors.rightMargin: 10
-          anchors.verticalCenter: parent.verticalCenter
-          elide: Text.ElideRight
-          text: stream.resolveDeviceLabel(deviceRow.modelData)
-          color: deviceRow.active ? Theme.accent : Theme.fg
-          font.family: Style.fontFamily
-          font.pixelSize: Style.fontCaption
-        }
-
-        MouseArea {
-          id: deviceArea
-          anchors.fill: parent
-          hoverEnabled: true
-          cursorShape: Qt.PointingHandCursor
-          onClicked: {
-            Audio.moveStream(stream.node, deviceRow.modelData)
-            stream.listOpen = false
-          }
+        label: stream.resolveShortDeviceLabel(modelData)
+        selected: !!(stream.device && modelData && stream.device.id === modelData.id)
+        onClicked: {
+          Audio.moveStream(stream.node, modelData)
+          stream.listRequested(false)
         }
       }
-    }
     }
   }
 }

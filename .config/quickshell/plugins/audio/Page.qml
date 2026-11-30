@@ -9,17 +9,26 @@ PanelPage {
 
   property bool outputOpen: false
   property bool inputOpen: false
+  property string openCard: ""
+  property int openStreamId: -1
 
   readonly property int appCount: playbackList.count + recordList.count
-
-  function resolveDeviceName(node) {
-    return node ? (node.description || node.nickname || node.name || "Device") : ""
-  }
 
   // The description carries the whole controller name, which is too long for a
   // one line summary. The nickname is the part that names the device.
   function resolveShortDeviceName(node) {
     return node ? (node.nickname || node.description || node.name || "Device") : ""
+  }
+
+  function formatDeviceCount(n) {
+    return n === 1 ? "1 device" : n + " devices"
+  }
+
+  function findActiveProfile(card) {
+    for (var i = 0; i < card.profiles.length; i++)
+      if (card.profiles[i].name === card.activeProfile)
+        return card.profiles[i]
+    return null
   }
 
   function formatAppCount(n) {
@@ -39,19 +48,16 @@ PanelPage {
     onIconClicked: Audio.toggleMute()
     onMoved: (v) => Audio.setVolume(v)
     onDetailRequested: panel.outputOpen = !panel.outputOpen
-  }
-
-  Reveal {
-    open: panel.outputOpen
 
     Repeater {
       id: sinkList
       model: Audio.sinks
 
-      delegate: ListRow {
+      delegate: DetailRow {
         required property var modelData
-        label: panel.resolveDeviceName(modelData)
-        active: Audio.sinkNode && modelData && Audio.sinkNode.id === modelData.id
+        inset: 46
+        label: panel.resolveShortDeviceName(modelData)
+        selected: !!(Audio.sinkNode && modelData && Audio.sinkNode.id === modelData.id)
         onClicked: {
           Audio.setDefaultSink(modelData)
           panel.outputOpen = false
@@ -71,19 +77,16 @@ PanelPage {
     onIconClicked: Audio.toggleMicMute()
     onMoved: (v) => Audio.setMicVolume(v)
     onDetailRequested: panel.inputOpen = !panel.inputOpen
-  }
-
-  Reveal {
-    open: panel.inputOpen
 
     Repeater {
       id: sourceList
       model: Audio.sources
 
-      delegate: ListRow {
+      delegate: DetailRow {
         required property var modelData
-        label: panel.resolveDeviceName(modelData)
-        active: Audio.sourceNode && modelData && Audio.sourceNode.id === modelData.id
+        inset: 46
+        label: panel.resolveShortDeviceName(modelData)
+        selected: !!(Audio.sourceNode && modelData && Audio.sourceNode.id === modelData.id)
         onClicked: {
           Audio.setDefaultSource(modelData)
           panel.inputOpen = false
@@ -123,6 +126,8 @@ PanelPage {
         delegate: StreamRow {
           required property var modelData
           node: modelData
+          listOpen: panel.openStreamId === modelData.id
+          onListRequested: (open) => panel.openStreamId = open ? modelData.id : -1
           devices: Audio.sinks
         }
       }
@@ -145,7 +150,46 @@ PanelPage {
         delegate: StreamRow {
           required property var modelData
           node: modelData
+          listOpen: panel.openStreamId === modelData.id
+          onListRequested: (open) => panel.openStreamId = open ? modelData.id : -1
           devices: Audio.sources
+        }
+      }
+    }
+  }
+
+  CollapsibleSection {
+    title: "Profiles"
+    value: panel.formatDeviceCount(Audio.cards.length)
+
+    Repeater {
+      model: Audio.cards
+
+      delegate: ListRow {
+        id: cardItem
+        required property var modelData
+        readonly property var activeProfile: panel.findActiveProfile(modelData)
+        readonly property bool open: panel.openCard === modelData.name
+
+        label: cardItem.modelData.label
+        sublabel: cardItem.activeProfile ? cardItem.activeProfile.label : cardItem.modelData.activeProfile
+        hasDetail: true
+        detailOpen: cardItem.open
+        onClicked: panel.openCard = cardItem.open ? "" : cardItem.modelData.name
+        onDetailRequested: panel.openCard = cardItem.open ? "" : cardItem.modelData.name
+
+        Repeater {
+          model: cardItem.modelData.profiles
+
+          delegate: DetailRow {
+            required property var modelData
+            label: modelData.label
+            selected: modelData.name === cardItem.modelData.activeProfile
+            onClicked: {
+              Audio.setCardProfile(cardItem.modelData, modelData)
+              panel.openCard = ""
+            }
+          }
         }
       }
     }

@@ -9,18 +9,30 @@ QtObject {
   id: root
 
   property bool dnd: false
+  property var mutedApps: ({})
   property var popups: []
-  property int listRevision: 0
   property int ageTick: 0
   property var arrivals: ({})
 
-  readonly property var list: {
-    listRevision
-    return server.trackedNotifications ? server.trackedNotifications.values : []
-  }
+  property var list: []
   readonly property int unread: list.length
 
   readonly property var groups: buildGroups(list)
+
+  function refreshList() {
+    root.list = server.trackedNotifications ? server.trackedNotifications.values : []
+  }
+
+  function scheduleRefresh() {
+    Qt.callLater(root.refreshList)
+  }
+
+  property Connections trackedConn: Connections {
+    target: server.trackedNotifications
+    function onValuesChanged() {
+      root.scheduleRefresh()
+    }
+  }
 
   function resolveGroupKey(n) {
     if (!n)
@@ -125,6 +137,20 @@ QtObject {
     return out
   }
 
+  function isMuted(key) {
+    return root.mutedApps[key] !== undefined
+  }
+
+  function toggleMute(key, appName) {
+    var next = Object.assign({}, root.mutedApps)
+    if (next[key] !== undefined)
+      delete next[key]
+    else
+      next[key] = appName
+    root.mutedApps = next
+    StateStore.set("notifications.muted", next)
+  }
+
   function toggleDnd() {
     dnd = !dnd
     if (dnd)
@@ -137,12 +163,16 @@ QtObject {
     target: StateStore
     function onRestored() {
       root.dnd = StateStore.get("notifications.dnd", root.dnd)
+      root.mutedApps = StateStore.get("notifications.muted", root.mutedApps)
     }
   }
 
   Component.onCompleted: {
-    if (StateStore.ready)
+    root.refreshList()
+    if (StateStore.ready) {
       root.dnd = StateStore.get("notifications.dnd", root.dnd)
+      root.mutedApps = StateStore.get("notifications.muted", root.mutedApps)
+    }
   }
 
   property IpcHandler ipc: IpcHandler {
@@ -165,7 +195,7 @@ QtObject {
     forgetArrival(n)
     if (n)
       n.dismiss()
-    listRevision = listRevision + 1
+    root.scheduleRefresh()
   }
 
   function dismissGroup(group) {
@@ -183,7 +213,7 @@ QtObject {
     for (var i = 0; i < l.length; i++)
       if (l[i])
         l[i].dismiss()
-    listRevision = listRevision + 1
+    root.scheduleRefresh()
   }
 
   function addPopup(n) {
@@ -225,8 +255,8 @@ QtObject {
     onNotification: (n) => {
       n.tracked = true
       root.markArrival(n)
-      root.listRevision = root.listRevision + 1
-      if (root.shouldShowPopup())
+      root.scheduleRefresh()
+      if (root.shouldShowPopup() && !root.isMuted(root.resolveGroupKey(n)))
         root.addPopup(n)
     }
   }

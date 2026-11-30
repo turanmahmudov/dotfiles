@@ -25,6 +25,16 @@ Item {
     slider.moved(v)
   }
 
+  property real shownValue: slider.value
+
+  Behavior on shownValue {
+    enabled: !area.pressed
+    NumberAnimation {
+      duration: Style.animFast
+      easing.type: Easing.OutCubic
+    }
+  }
+
   Rectangle {
     anchors.verticalCenter: parent.verticalCenter
     width: parent.width
@@ -33,7 +43,7 @@ Item {
     color: Theme.alpha(Theme.fg, 0.15)
 
     Rectangle {
-      width: parent.width * slider.value
+      width: parent.width * slider.shownValue
       height: parent.height
       radius: 3
       color: Theme.accent
@@ -41,16 +51,29 @@ Item {
   }
 
   Rectangle {
-    width: 14
-    height: 14
-    radius: 7
+    property real size: area.pressed ? 16 : (area.containsMouse ? 15 : 13)
+    width: size
+    height: size
+    radius: size / 2
     color: Theme.accent
+    border.width: area.pressed ? 2 : 0
+    border.color: Theme.alpha(Theme.fg, 0.35)
     y: (parent.height - height) / 2
-    x: Math.max(0, Math.min(slider.width - width, slider.value * slider.width - width / 2))
+    x: Math.max(0, Math.min(slider.width - width, slider.shownValue * slider.width - width / 2))
+
+    Behavior on size {
+      NumberAnimation {
+        duration: Style.animFast
+        easing.type: Easing.OutCubic
+      }
+    }
   }
 
   MouseArea {
+    id: area
     anchors.fill: parent
+    hoverEnabled: true
+    cursorShape: Qt.PointingHandCursor
     onPressed: (m) => slider.setFromX(m.x)
     onPositionChanged: (m) => {
       if (pressed)

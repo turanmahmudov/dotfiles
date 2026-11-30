@@ -41,8 +41,8 @@ Item {
         radius: Style.radiusSmall
         opacity: available ? 1 : 0.45
         color: pill.active
-          ? Theme.alpha(Theme.accent, pillArea.containsMouse ? Style.cardActiveHoverAlpha : Style.cardActiveAlpha)
-          : Theme.alpha(Theme.fg, pillArea.containsMouse ? Style.cardHoverAlpha : Style.cardAlpha)
+          ? Theme.alpha(Theme.accent, Style.cardActiveAlpha)
+          : Theme.alpha(Theme.fg, Style.cardAlpha)
         border.width: 1
         border.color: pill.active
           ? Theme.alpha(Theme.accent, Style.cardActiveBorderAlpha)
@@ -78,12 +78,9 @@ Item {
 
         FocusRing {}
 
-        MouseArea {
-          id: pillArea
-          anchors.fill: parent
-          hoverEnabled: pill.available
+        StateLayer {
           enabled: pill.available
-          cursorShape: pill.available ? Qt.PointingHandCursor : Qt.ArrowCursor
+          tint: pill.active ? Theme.accent : Theme.fg
           onClicked: root.picked(pill.modelData.key)
         }
       }

@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs.Core
 import qs.Services
+import qs.Ui
 
 ShellRoot {
   Component.onCompleted: Hypr.revision
@@ -13,6 +14,8 @@ ShellRoot {
   ShellIpc {
     controller: panelController
   }
+
+  OsdToast {}
 
   Variants {
     model: {

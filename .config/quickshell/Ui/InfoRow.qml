@@ -30,20 +30,13 @@ Item {
 
   // The end rows follow the list's rounded corners, otherwise the highlight
   // squares off outside them.
-  Rectangle {
-    anchors.fill: parent
-    opacity: area.containsMouse ? 1 : 0
+  StateLayer {
+    id: area
     topLeftRadius: root.isFirst ? Style.radiusSmall : 0
     topRightRadius: root.isFirst ? Style.radiusSmall : 0
     bottomLeftRadius: root.isLast ? Style.radiusSmall : 0
     bottomRightRadius: root.isLast ? Style.radiusSmall : 0
-    color: Theme.alpha(Theme.fg, Style.cardHoverAlpha)
-
-    Behavior on opacity {
-      NumberAnimation {
-        duration: Style.animFast
-      }
-    }
+    onClicked: root.clicked()
   }
 
   Rectangle {
@@ -116,12 +109,4 @@ Item {
   }
 
   FocusRing {}
-
-  MouseArea {
-    id: area
-    anchors.fill: parent
-    hoverEnabled: true
-    cursorShape: Qt.PointingHandCursor
-    onClicked: root.clicked()
-  }
 }

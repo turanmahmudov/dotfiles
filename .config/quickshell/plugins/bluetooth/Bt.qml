@@ -46,15 +46,70 @@ QtObject {
     scanTimer.restart()
   }
 
+  property var actions: ({})
+  property var failures: ({})
+
   function activate(device) {
-    if (!device)
+    if (!device || root.actions[device.address])
       return
     if (device.connected)
-      device.disconnect()
+      root.runAction(device, "disconnect")
     else if (device.paired)
-      device.connect()
+      root.runAction(device, "connect")
     else
       device.pair()
+  }
+
+  function runAction(device, verb) {
+    var address = device.address
+    var nextActions = Object.assign({}, root.actions)
+    nextActions[address] = verb
+    root.actions = nextActions
+    var nextFailures = Object.assign({}, root.failures)
+    delete nextFailures[address]
+    root.failures = nextFailures
+    actionProcess.createObject(root, { address: address, command: ["bluetoothctl", verb, address] })
+  }
+
+  function finishAction(address, code, reason) {
+    var nextActions = Object.assign({}, root.actions)
+    delete nextActions[address]
+    root.actions = nextActions
+    if (code === 0)
+      return
+    var nextFailures = Object.assign({}, root.failures)
+    nextFailures[address] = reason.length > 0 ? reason : "Failed"
+    root.failures = nextFailures
+    failureClear.restart()
+  }
+
+  property Component actionProcess: Component {
+    Process {
+      id: proc
+      property string address: ""
+      property string reason: ""
+      running: true
+      stdout: SplitParser {
+        onRead: (line) => {
+          if (line.indexOf("Failed to ") === 0)
+            proc.reason = line.substring(line.lastIndexOf(" ") + 1)
+        }
+      }
+      onExited: (code) => {
+        root.finishAction(proc.address, code, proc.reason)
+        proc.destroy()
+      }
+    }
+  }
+
+  property Timer failureClear: Timer {
+    interval: 8000
+    onTriggered: root.failures = ({})
+  }
+
+  function toggleTrusted(device) {
+    if (device)
+      device.trusted = !device.trusted
   }
 
   function forget(device) {

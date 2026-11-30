@@ -37,12 +37,7 @@ PanelWindow {
       return 900
     return Math.max(160, h - Style.barHeight - 24)
   }
-  // The card sits 1px inside the window on each side, so the window has to be
-  // two pixels taller than the content for the content to fit exactly. Without
-  // this the scroll view is always a little larger than its viewport, which
-  // leaves the panel permanently scrollable and lets every content change nudge
-  // the scroll position.
-  readonly property int wantHeight: Math.min(Math.ceil(header.height + body.contentHeight) + 2, maxHeight)
+  readonly property int wantHeight: Math.min(Math.ceil(header.height + body.contentHeight), maxHeight - 2)
 
   readonly property bool standalone: !!controller && controller.resolvePageMode(pageId) === "standalone"
   // A page with no title and nothing to put beside it gets no header at all.
@@ -77,7 +72,10 @@ PanelWindow {
   WlrLayershell.keyboardFocus: panel.shown ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
   exclusiveZone: 0
   implicitWidth: Style.panelWidth + 2
-  implicitHeight: Math.max(wantHeight, 1)
+  implicitHeight: panel.maxHeight
+  mask: Region {
+    item: card
+  }
 
   anchors {
     top: panel.atTop
@@ -127,7 +125,7 @@ PanelWindow {
     NumberAnimation {
       target: panel
       property: "pageOpacity"
-      from: 0
+      from: 0.3
       to: 1
       duration: Style.animPanelIn
       easing.type: Easing.OutCubic
@@ -169,14 +167,12 @@ PanelWindow {
     onCleared: if (panel.controller) panel.controller.close()
   }
 
-  // Filling the window instead of computing a height keeps the card and the
-  // surface the same size at all times. A layer surface resize is acknowledged
-  // by the compositor a frame or two later, so a card that sizes itself from
-  // wantHeight disagrees with the surface for those frames and flashes.
   Rectangle {
     id: card
-    anchors.fill: parent
-    anchors.margins: 1
+    x: 1
+    y: panel.atTop ? 1 : parent.height - height - 1
+    width: parent.width - 2
+    height: Math.max(panel.wantHeight, 0)
     radius: Style.radius
     color: Theme.alpha(Theme.bg, Style.surfaceAlpha)
     border.color: Theme.alpha(Theme.fg, 0.15)
@@ -184,6 +180,14 @@ PanelWindow {
     opacity: panel.presence
     transform: Translate {
       y: (1 - panel.presence) * (panel.atTop ? -Style.panelShift : Style.panelShift)
+    }
+
+    Behavior on height {
+      enabled: panel.presence > 0 && Motion.expanding <= 0
+      NumberAnimation {
+        duration: Style.animExpand
+        easing.type: Easing.OutCubic
+      }
     }
 
     Item {
@@ -203,9 +207,9 @@ PanelWindow {
         height: 30
         radius: Style.radiusSmall
         visible: !panel.onHome && !panel.standalone
-        color: Theme.alpha(Theme.fg, backArea.containsMouse ? 0.14 : 0.04)
+        color: Theme.alpha(Theme.fg, Style.cardAlpha)
         border.width: 1
-        border.color: Theme.alpha(Theme.fg, 0.12)
+        border.color: Theme.alpha(Theme.fg, Style.cardBorderAlpha)
 
         Icon {
           anchors.centerIn: parent
@@ -213,11 +217,8 @@ PanelWindow {
           color: backArea.containsMouse ? Theme.fg : Theme.fgDim
         }
 
-        MouseArea {
+        StateLayer {
           id: backArea
-          anchors.fill: parent
-          hoverEnabled: true
-          cursorShape: Qt.PointingHandCursor
           onClicked: if (panel.controller) panel.controller.back()
         }
       }

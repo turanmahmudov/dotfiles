@@ -76,17 +76,16 @@ PanelPage {
     Text {
       anchors.centerIn: parent
       text: Qt.formatDate(new Date(panel.viewYear, panel.viewMonth, 1), "MMMM yyyy")
-      color: titleArea.containsMouse ? Theme.accent : Theme.fg
+      color: Theme.fg
       font.family: Style.fontFamily
       font.pixelSize: Style.fontTitle
       font.bold: true
 
-      MouseArea {
-        id: titleArea
-        anchors.fill: parent
-        anchors.margins: -8
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
+      StateLayer {
+        anchors.leftMargin: -8
+        anchors.rightMargin: -8
+        anchors.topMargin: -4
+        anchors.bottomMargin: -4
         onClicked: panel.goToday()
       }
     }
@@ -145,8 +144,7 @@ PanelPage {
             anchors.fill: parent
             radius: Style.radiusSmall
             color: cell.isToday ? Theme.accent
-              : (cell.isSelected ? Theme.alpha(Theme.accent, Style.cardActiveAlpha)
-              : (dayArea.containsMouse ? Theme.alpha(Theme.fg, Style.cardHoverAlpha) : "transparent"))
+              : (cell.isSelected ? Theme.alpha(Theme.accent, Style.cardActiveAlpha) : "transparent")
           }
 
           Text {
@@ -171,11 +169,8 @@ PanelPage {
             color: cell.isToday ? Theme.bg : (cell.dayEvents.length > 0 && cell.dayEvents[0].color ? cell.dayEvents[0].color : Theme.urgent)
           }
 
-          MouseArea {
-            id: dayArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
+          StateLayer {
+            tint: cell.isToday ? Theme.bg : Theme.fg
             onClicked: {
               panel.selectedDay = cell.info.date
               if (!cell.info.current)
@@ -216,15 +211,9 @@ PanelPage {
       width: parent.width
       height: Style.rowHeight
       radius: Style.radiusSmall
-      color: Theme.alpha(Theme.fg, eventArea.containsMouse ? Style.cardHoverAlpha : Style.cardAlpha)
+      color: Theme.alpha(Theme.fg, Style.cardAlpha)
       border.width: 1
       border.color: Theme.alpha(Theme.fg, Style.cardBorderAlpha)
-
-      Behavior on color {
-        ColorAnimation {
-          duration: Style.animFast
-        }
-      }
 
       MouseArea {
         id: eventArea

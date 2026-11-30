@@ -102,25 +102,33 @@ PanelPage {
 
   Rectangle {
     width: parent.width
-    height: Style.rowHeight
+    height: Style.rowHeight + nlReveal.height
     radius: Style.radiusSmall
-    color: Theme.alpha(Theme.fg, nlArea.containsMouse ? Style.cardHoverAlpha : Style.cardAlpha)
+    color: Theme.alpha(Theme.fg, Style.cardAlpha)
     border.width: 1
     border.color: NightLight.enabled
       ? Theme.alpha(Theme.accent, Style.cardActiveBorderAlpha)
       : Theme.alpha(Theme.fg, Style.cardBorderAlpha)
 
-    Behavior on color {
-      ColorAnimation {
-        duration: Style.animFast
-      }
+    Item {
+      id: nlHeader
+      width: parent.width
+      height: Style.rowHeight
+    }
+
+    StateLayer {
+      id: nlArea
+      anchors.fill: nlHeader
+      bottomLeftRadius: nlReveal.height > 0 ? 0 : Style.radiusSmall
+      bottomRightRadius: nlReveal.height > 0 ? 0 : Style.radiusSmall
+      onClicked: NightLight.toggle()
     }
 
     Icon {
       id: nlIcon
       anchors.left: parent.left
       anchors.leftMargin: 10
-      anchors.verticalCenter: parent.verticalCenter
+      anchors.verticalCenter: nlHeader.verticalCenter
       name: NightLight.enabled ? "moon" : "sun"
       color: NightLight.enabled ? Theme.accent : Theme.fg
       size: Style.iconSmall
@@ -131,7 +139,7 @@ PanelPage {
       anchors.leftMargin: Style.space
       anchors.right: nlValue.left
       anchors.rightMargin: Style.space
-      anchors.verticalCenter: parent.verticalCenter
+      anchors.verticalCenter: nlHeader.verticalCenter
       elide: Text.ElideRight
       text: "Night Light"
       color: NightLight.enabled ? Theme.accent : Theme.fg
@@ -143,7 +151,7 @@ PanelPage {
       id: nlValue
       anchors.right: nlSwitch.left
       anchors.rightMargin: Style.space
-      anchors.verticalCenter: parent.verticalCenter
+      anchors.verticalCenter: nlHeader.verticalCenter
       text: NightLight.temperature + "K"
       color: Theme.fgDim
       font.family: Style.fontFamily
@@ -161,47 +169,49 @@ PanelPage {
       id: nlSwitch
       anchors.right: parent.right
       anchors.rightMargin: 10
-      anchors.verticalCenter: parent.verticalCenter
+      anchors.verticalCenter: nlHeader.verticalCenter
       checked: NightLight.enabled
       onToggled: NightLight.toggle()
     }
 
-    MouseArea {
-      id: nlArea
-      anchors.fill: parent
-      anchors.rightMargin: 46
-      hoverEnabled: true
-      cursorShape: Qt.PointingHandCursor
-      onClicked: NightLight.toggle()
-    }
-  }
+    Reveal {
+      id: nlReveal
+      y: Style.rowHeight
+      open: NightLight.enabled
 
-  Reveal {
-    open: NightLight.enabled
+      Item {
+        width: parent.width
+        height: Style.rowHeight
 
-    Item {
-      width: parent.width
-      height: 24
+        Rectangle {
+          anchors.left: parent.left
+          anchors.right: parent.right
+          anchors.leftMargin: 10
+          anchors.top: parent.top
+          height: 1
+          color: Theme.alpha(Theme.fg, Style.cardBorderAlpha)
+        }
 
-      Icon {
-        id: nlWarm
-        anchors.left: parent.left
-        anchors.leftMargin: 10
-        anchors.verticalCenter: parent.verticalCenter
-        name: "sun"
-        color: Theme.warning
-        size: Style.iconSmall
-      }
+        Icon {
+          id: nlWarm
+          anchors.left: parent.left
+          anchors.leftMargin: 10
+          anchors.verticalCenter: parent.verticalCenter
+          name: "sun"
+          color: Theme.warning
+          size: Style.iconSmall
+        }
 
-      Slider {
-        anchors.left: nlWarm.right
-        anchors.right: parent.right
-        anchors.leftMargin: Style.space
-        anchors.rightMargin: 10
-        anchors.verticalCenter: parent.verticalCenter
-        stepSize: 100 / (NightLight.maxTemp - NightLight.minTemp)
-        value: (NightLight.temperature - NightLight.minTemp) / (NightLight.maxTemp - NightLight.minTemp)
-        onMoved: (v) => NightLight.setTemperature(NightLight.minTemp + v * (NightLight.maxTemp - NightLight.minTemp))
+        Slider {
+          anchors.left: nlWarm.right
+          anchors.right: parent.right
+          anchors.leftMargin: Style.space
+          anchors.rightMargin: 10
+          anchors.verticalCenter: parent.verticalCenter
+          stepSize: 100 / (NightLight.maxTemp - NightLight.minTemp)
+          value: (NightLight.temperature - NightLight.minTemp) / (NightLight.maxTemp - NightLight.minTemp)
+          onMoved: (v) => NightLight.setTemperature(NightLight.minTemp + v * (NightLight.maxTemp - NightLight.minTemp))
+        }
       }
     }
   }
@@ -322,12 +332,9 @@ PanelPage {
                 }
               }
 
-              MouseArea {
+              StateLayer {
                 id: advancedArea
-                anchors.fill: parent
-                anchors.margins: -4
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
+                radius: 6
                 onClicked: panel.toggleAdvanced(monBlock.modelData.name)
               }
             }
@@ -344,16 +351,22 @@ PanelPage {
             property int ddcApplied: -1
             readonly property int level: ddc ? Math.round(ddcValue * 100) : Brightness.value
 
+            function syncDdcValue() {
+              if (!monBright.ddc || ddcDebounce.running)
+                return
+              var b = Monitors.ddcBrightness(monBlock.modelData.name)
+              if (b >= 0) {
+                monBright.ddcValue = b / 100
+                monBright.ddcApplied = b
+              }
+            }
+
+            Component.onCompleted: monBright.syncDdcValue()
+
             Connections {
               target: Monitors
               function onDdcByNameChanged() {
-                if (monBright.ddc && !ddcDebounce.running) {
-                  var b = Monitors.ddcBrightness(monBlock.modelData.name)
-                  if (b >= 0) {
-                    monBright.ddcValue = b / 100
-                    monBright.ddcApplied = b
-                  }
-                }
+                monBright.syncDdcValue()
               }
             }
 
@@ -490,10 +503,9 @@ PanelPage {
                   name: "check-check"
                   color: Theme.accent
 
-                  MouseArea {
-                    anchors.fill: parent
+                  StateLayer {
                     anchors.margins: -4
-                    cursorShape: Qt.PointingHandCursor
+                    radius: 6
                     onClicked: panel.applyCustomScale(monBlock.modelData.name, scaleInput.text)
                   }
                 }
@@ -507,7 +519,7 @@ PanelPage {
               radius: Style.radiusSmall
               color: editing
                 ? Theme.alpha(Theme.accent, Style.cardActiveAlpha)
-                : Theme.alpha(Theme.fg, modeArea.containsMouse ? Style.cardHoverAlpha : Style.cardAlpha)
+                : Theme.alpha(Theme.fg, Style.cardAlpha)
               border.width: 1
               border.color: editing
                 ? Theme.alpha(Theme.accent, Style.cardActiveBorderAlpha)
@@ -540,64 +552,51 @@ PanelPage {
                 font.pixelSize: Style.fontCaption
               }
 
-              MouseArea {
-                id: modeArea
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
+              StateLayer {
+                tint: parent.editing ? Theme.accent : Theme.fg
                 onClicked: panel.modeEditMon = panel.modeEditMon === monBlock.modelData.name
                   ? "" : monBlock.modelData.name
               }
             }
 
-            ListView {
-              readonly property var options: panel.buildModeOptions(monBlock.modelData)
-              readonly property bool showing: panel.modeEditMon === monBlock.modelData.name
-              width: parent.width
-              height: showing ? Math.min(132, contentHeight) : 0
-              visible: height > 0.5
-              opacity: showing ? 1 : 0
-              clip: true
-              spacing: Style.spaceHair
-              boundsBehavior: Flickable.StopAtBounds
-              model: options
+            Reveal {
+              open: panel.modeEditMon === monBlock.modelData.name
 
-              Behavior on opacity {
-                NumberAnimation {
-                  duration: Style.animFast
-                }
-              }
+              ListView {
+                readonly property var options: panel.buildModeOptions(monBlock.modelData)
+                width: parent.width
+                height: Math.min(132, contentHeight)
+                clip: true
+                spacing: Style.spaceHair
+                boundsBehavior: Flickable.StopAtBounds
+                model: options
 
-              delegate: Rectangle {
-                id: modeRow
-                required property var modelData
-                readonly property bool active: modelData.value === MonitorLayout.formatMode(monBlock.modelData)
+                delegate: Rectangle {
+                  id: modeRow
+                  required property var modelData
+                  readonly property bool active: modelData.value === MonitorLayout.formatMode(monBlock.modelData)
 
-                width: ListView.view.width
-                height: 26
-                radius: Style.radiusSmall
-                color: modeRowArea.containsMouse
-                  ? Theme.alpha(Theme.accent, Style.cardActiveHoverAlpha)
-                  : (active ? Theme.alpha(Theme.fg, Style.cardHoverAlpha) : "transparent")
+                  width: ListView.view.width
+                  height: 26
+                  radius: Style.radiusSmall
+                  color: active ? Theme.alpha(Theme.accent, Style.cardActiveAlpha) : "transparent"
 
-                Text {
-                  anchors.left: parent.left
-                  anchors.leftMargin: 10
-                  anchors.verticalCenter: parent.verticalCenter
-                  text: modeRow.modelData.label
-                  color: modeRow.active ? Theme.accent : Theme.fg
-                  font.family: Style.fontFamily
-                  font.pixelSize: Style.fontCaption
-                }
+                  Text {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: modeRow.modelData.label
+                    color: modeRow.active ? Theme.accent : Theme.fg
+                    font.family: Style.fontFamily
+                    font.pixelSize: Style.fontCaption
+                  }
 
-                MouseArea {
-                  id: modeRowArea
-                  anchors.fill: parent
-                  hoverEnabled: true
-                  cursorShape: Qt.PointingHandCursor
-                  onClicked: {
-                    MonitorLayout.setMode(monBlock.modelData.name, modeRow.modelData.value)
-                    panel.modeEditMon = ""
+                  StateLayer {
+                    tint: modeRow.active ? Theme.accent : Theme.fg
+                    onClicked: {
+                      MonitorLayout.setMode(monBlock.modelData.name, modeRow.modelData.value)
+                      panel.modeEditMon = ""
+                    }
                   }
                 }
               }

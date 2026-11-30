@@ -19,21 +19,6 @@ Item {
   implicitWidth: iconSize + extraWidth
   implicitHeight: Style.barHeight - 8
 
-  Rectangle {
-    anchors.fill: parent
-    radius: Style.radiusSmall
-    visible: btn.hovered
-    color: Theme.alpha(Theme.fg, Style.cardHoverAlpha)
-
-    Behavior on color {
-      ColorAnimation {
-        duration: Style.animFast
-      }
-    }
-    border.width: 1
-    border.color: Theme.alpha(Theme.fg, Style.cardBorderAlpha)
-  }
-
   Icon {
     anchors.centerIn: parent
     name: btn.name
@@ -41,11 +26,8 @@ Item {
     size: btn.iconSize
   }
 
-  MouseArea {
+  StateLayer {
     id: mouse
-    anchors.fill: parent
-    hoverEnabled: true
-    cursorShape: Qt.PointingHandCursor
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     onClicked: (m) => m.button === Qt.RightButton ? btn.rightClicked(m) : btn.clicked(m)
     onWheel: (w) => w.angleDelta.y > 0 ? btn.scrolledUp() : btn.scrolledDown()

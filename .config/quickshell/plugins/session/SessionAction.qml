@@ -18,13 +18,17 @@ Rectangle {
   implicitHeight: 46
   height: implicitHeight
   radius: Style.radiusSmall
-  color: area.containsMouse
-    ? (root.danger ? Theme.alpha(Theme.error, 0.12) : Theme.alpha(Theme.fg, 0.12))
-    : Theme.alpha(Theme.fg, 0.035)
+  color: Theme.alpha(Theme.fg, Style.cardAlpha)
   border.width: 1
   border.color: area.containsMouse && root.danger
     ? Theme.alpha(Theme.error, 0.28)
-    : Theme.alpha(Theme.fg, 0.12)
+    : Theme.alpha(Theme.fg, Style.cardBorderAlpha)
+
+  Behavior on border.color {
+    ColorAnimation {
+      duration: Style.animFast
+    }
+  }
 
   function runCommand() {
     if (root.controller)
@@ -58,11 +62,9 @@ Rectangle {
     }
   }
 
-  MouseArea {
+  StateLayer {
     id: area
-    anchors.fill: parent
-    hoverEnabled: true
-    cursorShape: Qt.PointingHandCursor
+    tint: root.danger ? Theme.error : Theme.fg
     onClicked: root.runCommand()
   }
 }

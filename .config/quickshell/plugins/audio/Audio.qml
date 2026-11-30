@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Pipewire
 
 QtObject {
@@ -114,12 +115,158 @@ QtObject {
   function filterNodes(wantSink) {
     var out = []
     var nodes = Pipewire.nodes ? Pipewire.nodes.values : []
+    var current = wantSink ? root.sinkNode : root.sourceNode
     for (var i = 0; i < nodes.length; i++) {
       var n = nodes[i]
-      if (n && n.audio && n.isStream === false && n.isSink === wantSink)
-        out.push(n)
+      if (!n || !n.audio || n.isStream !== false || n.isSink !== wantSink)
+        continue
+      if (root.unavailableNodes[n.name] && !(current && current.id === n.id))
+        continue
+      out.push(n)
     }
     return out
+  }
+
+  property var unavailableNodes: ({})
+
+  function refreshPorts() {
+    portsRefresh.restart()
+  }
+
+  function parseUnavailableNodes(text) {
+    var out = ({})
+    var lines = text.split("\n")
+    for (var i = 0; i < lines.length; i++) {
+      var list
+      try {
+        list = JSON.parse(lines[i])
+      } catch (e) {
+        continue
+      }
+      for (var j = 0; j < list.length; j++) {
+        var device = list[j]
+        var ports = device.ports || []
+        for (var k = 0; k < ports.length; k++)
+          if (ports[k].name === device.active_port && ports[k].availability === "not available")
+            out[device.name] = true
+      }
+    }
+    return out
+  }
+
+  property Process portsProc: Process {
+    command: ["sh", "-c", "pactl -f json list sinks; echo; pactl -f json list sources"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        var next = root.parseUnavailableNodes(text)
+        if (JSON.stringify(next) !== JSON.stringify(root.unavailableNodes))
+          root.unavailableNodes = next
+      }
+    }
+  }
+
+  property Timer portsRefresh: Timer {
+    interval: 200
+    onTriggered: root.portsProc.running = true
+  }
+
+  property var cards: []
+
+  signal profileChanged(string cardLabel, string profileLabel)
+
+  function announceProfileChanges(previous, next) {
+    for (var i = 0; i < next.length; i++) {
+      for (var j = 0; j < previous.length; j++) {
+        if (previous[j].name !== next[i].name || previous[j].activeProfile === next[i].activeProfile)
+          continue
+        var label = next[i].activeProfile
+        for (var k = 0; k < next[i].profiles.length; k++)
+          if (next[i].profiles[k].name === next[i].activeProfile)
+            label = next[i].profiles[k].label
+        root.profileChanged(next[i].label, label)
+      }
+    }
+  }
+
+  function setCardProfile(card, profile) {
+    if (card && profile)
+      Quickshell.execDetached(["pactl", "set-card-profile", card.name, profile.name])
+  }
+
+  function refreshCards() {
+    cardsRefresh.restart()
+  }
+
+  function parseCards(text) {
+    var out = []
+    var list
+    try {
+      list = JSON.parse(text)
+    } catch (e) {
+      return out
+    }
+    for (var i = 0; i < list.length; i++) {
+      var card = list[i]
+      var profiles = []
+      for (var key in card.profiles) {
+        var profile = card.profiles[key]
+        if (profile.available)
+          profiles.push({ name: key, label: profile.description || key, priority: profile.priority || 0 })
+      }
+      profiles.sort(function (a, b) { return b.priority - a.priority })
+      var props = card.properties || {}
+      out.push({
+        name: card.name,
+        label: props["device.description"] || card.name,
+        activeProfile: card.active_profile,
+        profiles: profiles
+      })
+    }
+    return out
+  }
+
+  property Process cardsProc: Process {
+    command: ["pactl", "-f", "json", "list", "cards"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        var next = root.parseCards(text)
+        root.announceProfileChanges(root.cards, next)
+        root.cards = next
+      }
+    }
+  }
+
+  property Timer cardsRefresh: Timer {
+    interval: 200
+    onTriggered: root.cardsProc.running = true
+  }
+
+  property Process cardEvents: Process {
+    command: ["pactl", "subscribe"]
+    running: true
+    stdout: SplitParser {
+      onRead: (line) => {
+        if (line.indexOf(" on card ") >= 0)
+          root.refreshCards()
+        if (/ on (card|sink|source) #/.test(line))
+          root.refreshPorts()
+      }
+    }
+    onExited: cardEventsRestart.start()
+  }
+
+  property Timer cardEventsRestart: Timer {
+    interval: 3000
+    onTriggered: {
+      root.cardEvents.running = true
+      root.refreshCards()
+      root.refreshPorts()
+    }
+  }
+
+  Component.onCompleted: {
+    root.refreshCards()
+    root.refreshPorts()
   }
 
   property PwObjectTracker tracker: PwObjectTracker {

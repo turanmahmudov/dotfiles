@@ -18,8 +18,8 @@ PanelPage {
     implicitHeight: 24
     radius: Style.radiusSmall
     color: button.strong
-      ? Theme.alpha(Theme.accent, area.containsMouse ? 0.32 : 0.22)
-      : Theme.alpha(Theme.fg, area.containsMouse ? 0.14 : 0.07)
+      ? Theme.alpha(Theme.accent, 0.22)
+      : Theme.alpha(Theme.fg, 0.07)
     border.width: 1
     border.color: button.strong ? Theme.alpha(Theme.accent, 0.4) : Theme.alpha(Theme.fg, 0.14)
 
@@ -32,11 +32,8 @@ PanelPage {
       font.pixelSize: Style.fontCaption
     }
 
-    MouseArea {
-      id: area
-      anchors.fill: parent
-      hoverEnabled: true
-      cursorShape: Qt.PointingHandCursor
+    StateLayer {
+      tint: button.strong ? Theme.accent : Theme.fg
       onClicked: button.clicked()
     }
   }

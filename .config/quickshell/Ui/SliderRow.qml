@@ -14,11 +14,14 @@ Item {
   property string caption: ""
   property string valueText: Math.round(root.value * 100) + "%"
 
+  default property alias detail: detailBody.content
+
   signal moved(real value)
   signal iconClicked()
   signal detailRequested()
 
-  implicitHeight: root.caption.length > 0 ? 58 : 45
+  readonly property int headerHeight: root.caption.length > 0 ? 58 : 45
+  implicitHeight: root.headerHeight + detailBody.height
   height: implicitHeight
 
   Rectangle {
@@ -29,17 +32,23 @@ Item {
     border.color: Theme.alpha(Theme.fg, Style.cardBorderAlpha)
   }
 
+  Item {
+    id: header
+    width: parent.width
+    height: root.headerHeight
+  }
+
   Rectangle {
     id: iconBox
     anchors.left: parent.left
     anchors.leftMargin: 9
-    anchors.verticalCenter: root.caption.length > 0 ? undefined : parent.verticalCenter
-    anchors.top: root.caption.length > 0 ? parent.top : undefined
+    anchors.verticalCenter: root.caption.length > 0 ? undefined : header.verticalCenter
+    anchors.top: root.caption.length > 0 ? header.top : undefined
     anchors.topMargin: root.caption.length > 0 ? 8 : 0
     width: 28
     height: 28
     radius: 7
-    color: iconArea.containsMouse && root.iconIsButton ? Theme.alpha(Theme.accent, Style.cardActiveAlpha) : Theme.alpha(Theme.fg, 0.07)
+    color: Theme.alpha(Theme.fg, 0.07)
 
     Icon {
       anchors.centerIn: parent
@@ -48,12 +57,11 @@ Item {
       color: iconArea.containsMouse && root.iconIsButton ? Theme.accent : Theme.fg
     }
 
-    MouseArea {
+    StateLayer {
       id: iconArea
-      anchors.fill: parent
-      hoverEnabled: root.iconIsButton
+      radius: parent.radius
+      tint: Theme.accent
       enabled: root.iconIsButton
-      cursorShape: Qt.PointingHandCursor
       onClicked: root.iconClicked()
     }
   }
@@ -86,7 +94,7 @@ Item {
     anchors.leftMargin: 9
     anchors.right: chevron.left
     anchors.rightMargin: 6
-    anchors.bottom: parent.bottom
+    anchors.bottom: header.bottom
     anchors.bottomMargin: 8
     visible: root.caption.length > 0
     elide: Text.ElideRight
@@ -100,7 +108,7 @@ Item {
     id: chevron
     anchors.right: parent.right
     anchors.rightMargin: 6
-    anchors.verticalCenter: parent.verticalCenter
+    anchors.verticalCenter: header.verticalCenter
     width: 24
     height: 24
     visible: root.hasDetail
@@ -120,12 +128,17 @@ Item {
       }
     }
 
-    MouseArea {
+    StateLayer {
       id: chevronArea
-      anchors.fill: parent
-      hoverEnabled: true
-      cursorShape: Qt.PointingHandCursor
+      radius: 6
       onClicked: root.detailRequested()
     }
+  }
+
+  Reveal {
+    id: detailBody
+    y: root.headerHeight
+    open: root.detailOpen
+    bodySpacing: 0
   }
 }

@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import Quickshell.Networking
 
@@ -25,7 +26,14 @@ QtObject {
   // spinner; this tracks a manual rescan request instead.
   property bool scanning: false
 
-  readonly property var networks: buildNetworks()
+  property var networks: []
+  readonly property var sortedNetworks: buildNetworks()
+  onSortedNetworksChanged: {
+    if (!root.isSameList(root.networks, root.sortedNetworks))
+      root.networks = root.sortedNetworks
+  }
+
+  property var failures: ({})
 
   property string ipAddress: ""
 
@@ -64,6 +72,15 @@ QtObject {
     return out
   }
 
+  function isSameList(a, b) {
+    if (a.length !== b.length)
+      return false
+    for (var i = 0; i < a.length; i++)
+      if (a[i] !== b[i])
+        return false
+    return true
+  }
+
   function isSecured(network) {
     return !!network && network.security !== WifiSecurityType.Open
   }
@@ -91,11 +108,13 @@ QtObject {
   }
 
   function connectKnown(network) {
+    root.clearFailure(network)
     if (network)
       network.connect()
   }
 
   function connectWithPassword(network, password) {
+    root.clearFailure(network)
     if (network)
       network.connectWithPsk(password)
   }
@@ -103,6 +122,58 @@ QtObject {
   function forget(network) {
     if (network)
       network.forget()
+  }
+
+  function findSettings(network) {
+    return (network && network.nmSettings && network.nmSettings.length > 0) ? network.nmSettings[0] : null
+  }
+
+  function isAutoconnect(network) {
+    var settings = root.findSettings(network)
+    if (!settings)
+      return false
+    var connection = settings.read().connection
+    return !connection || connection.autoconnect !== false
+  }
+
+  function setAutoconnect(network, on) {
+    var settings = root.findSettings(network)
+    if (settings)
+      Quickshell.execDetached(["nmcli", "connection", "modify", settings.uuid, "connection.autoconnect", on ? "yes" : "no"])
+  }
+
+  function isPasswordFailure(reason) {
+    return reason === ConnectionFailReason.NoSecrets
+  }
+
+  function resolveFailureText(reason) {
+    if (reason === ConnectionFailReason.NoSecrets)
+      return "Password rejected"
+    if (reason === ConnectionFailReason.WifiAuthTimeout)
+      return "Authentication timed out"
+    if (reason === ConnectionFailReason.WifiNetworkLost)
+      return "Network lost"
+    return "Could not connect"
+  }
+
+  function recordFailure(network, reason) {
+    var next = Object.assign({}, root.failures)
+    next[network.name] = root.resolveFailureText(reason)
+    root.failures = next
+    failureClear.restart()
+  }
+
+  function clearFailure(network) {
+    if (!network || !root.failures[network.name])
+      return
+    var next = Object.assign({}, root.failures)
+    delete next[network.name]
+    root.failures = next
+  }
+
+  property Timer failureClear: Timer {
+    interval: 8000
+    onTriggered: root.failures = ({})
   }
 
   function disconnectWifi() {

@@ -19,12 +19,18 @@ Rectangle {
   height: implicitHeight
   radius: Style.radiusSmall
   color: root.armed
-    ? Theme.alpha(root.danger ? Theme.error : Theme.accent, area.containsMouse ? 0.3 : 0.2)
-    : Theme.alpha(Theme.fg, area.containsMouse ? 0.12 : 0.05)
+    ? Theme.alpha(root.danger ? Theme.error : Theme.accent, 0.2)
+    : Theme.alpha(Theme.fg, Style.cardAlpha)
   border.width: 1
   border.color: root.armed
     ? Theme.alpha(root.danger ? Theme.error : Theme.accent, 0.45)
-    : Theme.alpha(Theme.fg, 0.14)
+    : Theme.alpha(Theme.fg, Style.cardBorderAlpha)
+
+  Behavior on color {
+    ColorAnimation {
+      duration: Style.animFast
+    }
+  }
 
   Timer {
     id: armTimer
@@ -39,11 +45,8 @@ Rectangle {
     font.pixelSize: Style.fontCaption
   }
 
-  MouseArea {
-    id: area
-    anchors.fill: parent
-    hoverEnabled: true
-    cursorShape: Qt.PointingHandCursor
+  StateLayer {
+    tint: root.armed && root.danger ? Theme.error : Theme.fg
     onClicked: {
       if (root.armed) {
         armTimer.stop()

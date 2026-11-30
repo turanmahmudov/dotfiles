@@ -15,13 +15,9 @@ Rectangle {
   implicitHeight: 36
   height: implicitHeight
   radius: Style.radiusSmall
-  color: Theme.alpha(Theme.fg, area.containsMouse ? Style.cardHoverAlpha : Style.cardAlpha)
-
-    Behavior on color {
-      ColorAnimation {
-        duration: Style.animFast
-      }
-    }
+  color: Theme.alpha(Theme.fg, Style.cardAlpha)
+  border.width: 1
+  border.color: Theme.alpha(Theme.fg, Style.cardBorderAlpha)
 
   Text {
     anchors.centerIn: parent
@@ -33,11 +29,7 @@ Rectangle {
 
   FocusRing {}
 
-  MouseArea {
-    id: area
-    anchors.fill: parent
-    hoverEnabled: true
-    cursorShape: Qt.PointingHandCursor
+  StateLayer {
     onClicked: root.clicked()
   }
 }

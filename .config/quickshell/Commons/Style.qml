@@ -22,6 +22,9 @@ QtObject {
   property int animPanelOut: 120
   property int panelShift: 6
   property int pageShift: 10
+  readonly property int animExpand: 220
+  readonly property real stateHoverAlpha: 0.06
+  readonly property real statePressAlpha: 0.12
   property real barBackgroundAlpha: 0
   property int barMargin: 0
 

@@ -51,8 +51,8 @@ PanelPage {
         height: 52
         radius: Style.radiusSmall
         color: active
-          ? Theme.alpha(Theme.accent, familyArea.containsMouse ? Style.cardActiveHoverAlpha : Style.cardActiveAlpha)
-          : Theme.alpha(Theme.fg, familyArea.containsMouse ? Style.cardHoverAlpha : Style.cardAlpha)
+          ? Theme.alpha(Theme.accent, Style.cardActiveAlpha)
+          : Theme.alpha(Theme.fg, Style.cardAlpha)
         border.width: 1
         border.color: active
           ? Theme.alpha(Theme.accent, Style.cardActiveBorderAlpha)
@@ -115,11 +115,8 @@ PanelPage {
           }
         }
 
-        MouseArea {
-          id: familyArea
-          anchors.fill: parent
-          hoverEnabled: true
-          cursorShape: Qt.PointingHandCursor
+        StateLayer {
+          tint: familyRow.active ? Theme.accent : Theme.fg
           onClicked: Themes.apply(familyRow.modelData.family, Themes.mode)
         }
       }

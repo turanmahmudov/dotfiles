@@ -19,37 +19,37 @@ Column {
   spacing: Style.space
   topPadding: 8
 
-  Rectangle {
+  Item {
     width: parent.width
-    height: Style.rowHeight
-    radius: Style.radiusSmall
-    color: section.open
-      ? Theme.alpha(Theme.accent, headerArea.containsMouse ? Style.cardActiveHoverAlpha : Style.cardActiveAlpha)
-      : Theme.alpha(Theme.fg, headerArea.containsMouse ? Style.cardHoverAlpha : Style.cardAlpha)
-    border.width: 1
-    border.color: section.open
-      ? Theme.alpha(Theme.accent, Style.cardActiveBorderAlpha)
-      : Theme.alpha(Theme.fg, Style.cardBorderAlpha)
+    height: Math.max(titleLabel.implicitHeight, chevron.height) + 4
 
-    Behavior on color {
-      ColorAnimation {
-        duration: Style.animFast
-      }
-    }
+    readonly property color tint: (section.open || headerArea.containsMouse) ? Theme.fg : Theme.fgDim
 
-    Behavior on border.color {
-      ColorAnimation {
-        duration: Style.animFast
+    Text {
+      id: titleLabel
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      width: Math.min(implicitWidth, parent.width - chevron.width - valueLabel.width - 16)
+      elide: Text.ElideRight
+      text: section.title
+      color: parent.tint
+      font.family: Style.fontFamily
+      font.pixelSize: Style.fontBody
+
+      Behavior on color {
+        ColorAnimation {
+          duration: Style.animFast
+        }
       }
     }
 
     Icon {
       id: chevron
-      anchors.left: parent.left
-      anchors.leftMargin: 10
+      anchors.left: titleLabel.right
+      anchors.leftMargin: 4
       anchors.verticalCenter: parent.verticalCenter
       name: "chevron-right"
-      color: section.open ? Theme.accent : Theme.fgDim
+      color: parent.tint
       size: Style.iconTiny
       rotation: section.open ? 90 : 0
 
@@ -62,23 +62,8 @@ Column {
     }
 
     Text {
-      id: titleLabel
-      anchors.left: chevron.right
-      anchors.leftMargin: 8
-      anchors.right: valueLabel.left
-      anchors.rightMargin: 12
-      anchors.verticalCenter: parent.verticalCenter
-      elide: Text.ElideRight
-      text: section.title
-      color: section.open ? Theme.accent : Theme.fg
-      font.family: Style.fontFamily
-      font.pixelSize: Style.fontBody
-    }
-
-    Text {
       id: valueLabel
       anchors.right: parent.right
-      anchors.rightMargin: 12
       anchors.verticalCenter: parent.verticalCenter
       width: Math.min(implicitWidth, section.width * 0.5)
       horizontalAlignment: Text.AlignRight

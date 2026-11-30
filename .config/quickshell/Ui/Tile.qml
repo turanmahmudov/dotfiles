@@ -32,8 +32,8 @@ Item {
     anchors.fill: parent
     radius: Style.radiusSmall
     color: root.active
-      ? Theme.alpha(Theme.accent, (root.compact && smallArea.containsMouse) ? Style.cardActiveHoverAlpha : Style.cardActiveAlpha)
-      : Theme.alpha(Theme.fg, root.compact ? (smallArea.containsMouse ? Style.cardHoverAlpha : Style.cardAlpha) : Style.cardAlpha)
+      ? Theme.alpha(Theme.accent, Style.cardActiveAlpha)
+      : Theme.alpha(Theme.fg, Style.cardAlpha)
     border.width: 1
     border.color: root.active
       ? Theme.alpha(Theme.accent, Style.cardActiveBorderAlpha)
@@ -56,30 +56,12 @@ Item {
     anchors.right: root.showsDetail ? detail.left : parent.right
     visible: !root.compact
 
-    // Only the outer corners are rounded, so the highlight follows the tile
-    // outline instead of drawing a floating rounded box inside it.
-    Rectangle {
-      anchors.fill: parent
-      anchors.leftMargin: 1
-      anchors.topMargin: 1
-      anchors.bottomMargin: 1
-      topLeftRadius: Style.radiusSmall
-      bottomLeftRadius: Style.radiusSmall
-      opacity: bigArea.containsMouse ? 1 : 0
-      color: Theme.alpha(Theme.fg, Style.cardHoverAlpha)
-
-      Behavior on opacity {
-        NumberAnimation {
-          duration: Style.animFast
-        }
-      }
-    }
-
     Rectangle {
       id: iconBox
       anchors.left: parent.left
       anchors.leftMargin: 8
       anchors.verticalCenter: parent.verticalCenter
+      z: 1
       width: 25
       height: 25
       radius: 7
@@ -89,6 +71,14 @@ Item {
         anchors.centerIn: parent
         name: root.iconName
         color: root.active ? Theme.accent : Theme.fg
+      }
+
+      StateLayer {
+        id: iconArea
+        radius: parent.radius
+        tint: Theme.accent
+        enabled: root.showsDetail
+        onClicked: root.triggered()
       }
     }
 
@@ -121,13 +111,20 @@ Item {
       }
     }
 
-    MouseArea {
+    // Only the outer corners are rounded, so the highlight follows the tile
+    // outline instead of drawing a floating rounded box inside it.
+    StateLayer {
       id: bigArea
-      anchors.fill: parent
+      anchors.leftMargin: 1
+      anchors.topMargin: 1
+      anchors.bottomMargin: 1
+      anchors.rightMargin: root.showsDetail ? 0 : 1
       enabled: !root.compact
-      hoverEnabled: !root.compact
-      cursorShape: Qt.PointingHandCursor
-      onClicked: root.triggered()
+      tint: root.active ? Theme.accent : Theme.fg
+      showsLayer: !iconArea.containsMouse
+      topRightRadius: root.showsDetail ? 0 : Style.radiusSmall
+      bottomRightRadius: root.showsDetail ? 0 : Style.radiusSmall
+      onClicked: root.showsDetail ? root.detailRequested() : root.triggered()
     }
   }
 
@@ -146,7 +143,7 @@ Item {
       anchors.bottomMargin: 1
       topRightRadius: Style.radiusSmall
       bottomRightRadius: Style.radiusSmall
-      color: detailArea.containsMouse ? Theme.alpha(Theme.fg, Style.cardHoverAlpha) : Theme.alpha(Theme.bgAlt, 0.28)
+      color: Theme.alpha(Theme.bgAlt, 0.28)
     }
 
     Rectangle {
@@ -165,11 +162,14 @@ Item {
       color: detailArea.containsMouse ? Theme.fg : Theme.fgDim
     }
 
-    MouseArea {
+    StateLayer {
       id: detailArea
-      anchors.fill: parent
-      hoverEnabled: true
-      cursorShape: Qt.PointingHandCursor
+      anchors.leftMargin: 2
+      anchors.rightMargin: 1
+      anchors.topMargin: 1
+      anchors.bottomMargin: 1
+      topLeftRadius: 0
+      bottomLeftRadius: 0
       onClicked: root.detailRequested()
     }
   }
@@ -201,12 +201,10 @@ Item {
     }
   }
 
-  MouseArea {
+  StateLayer {
     id: smallArea
-    anchors.fill: parent
     enabled: root.compact
-    hoverEnabled: root.compact
-    cursorShape: Qt.PointingHandCursor
+    tint: root.active ? Theme.accent : Theme.fg
     onClicked: root.triggered()
   }
 }

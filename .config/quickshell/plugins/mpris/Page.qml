@@ -270,7 +270,7 @@ PanelPage {
         height: 26
         width: pillText.implicitWidth + 20
         radius: Style.radiusSmall
-        color: pill.active ? Theme.alpha(Theme.accent, pillArea.containsMouse ? Style.cardActiveHoverAlpha : Style.cardActiveAlpha) : Theme.alpha(Theme.fg, pillArea.containsMouse ? Style.cardHoverAlpha : Style.cardAlpha)
+        color: pill.active ? Theme.alpha(Theme.accent, Style.cardActiveAlpha) : Theme.alpha(Theme.fg, Style.cardAlpha)
 
         Text {
           id: pillText
@@ -281,11 +281,8 @@ PanelPage {
           font.pixelSize: Style.fontBody
         }
 
-        MouseArea {
-          id: pillArea
-          anchors.fill: parent
-          hoverEnabled: true
-          cursorShape: Qt.PointingHandCursor
+        StateLayer {
+          tint: pill.active ? Theme.accent : Theme.fg
           onClicked: panel.selectedPlayer = pill.modelData
         }
       }

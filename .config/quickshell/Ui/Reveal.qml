@@ -1,9 +1,6 @@
 import QtQuick
 import qs.Commons
 
-// Content that folds away under whatever controls it. The height is switched
-// rather than animated: the panel window takes its height from the page, so
-// animating it would resize the layer surface on every frame.
 Item {
   id: reveal
 
@@ -12,59 +9,45 @@ Item {
 
   default property alias content: body.data
 
-  width: parent ? parent.width : 0
-  clip: true
-  // Out of its parent column while closed, or the column keeps the spacing
-  // around a row of no height.
-  visible: height > 0.5
-  height: body.implicitHeight
-  opacity: 1
-
   property bool ready: false
+  property bool expanding: false
   Component.onCompleted: reveal.ready = true
+  Component.onDestruction: reveal.setExpanding(false)
 
-  states: State {
-    name: "closed"
-    when: !reveal.open
+  function setExpanding(on) {
+    if (on === reveal.expanding)
+      return
+    reveal.expanding = on
+    Motion.expanding += on ? 1 : -1
+  }
 
-    PropertyChanges {
-      reveal.height: 0
-      reveal.opacity: 0
+  readonly property real parentGap: (parent && parent.spacing !== undefined) ? parent.spacing : 0
+
+  width: parent ? parent.width : 0
+  // A parent column adds its spacing around every visible child. Closing to
+  // minus that spacing cancels it, so the rows below end where they will stay
+  // once the reveal leaves the column.
+  height: reveal.open ? body.implicitHeight : -reveal.parentGap
+  clip: true
+  visible: reveal.open || height > 0.5 - reveal.parentGap
+  opacity: reveal.open ? 1 : 0
+
+  Behavior on height {
+    enabled: reveal.ready
+    NumberAnimation {
+      duration: Style.animExpand
+      easing.type: Easing.OutCubic
+      onRunningChanged: reveal.setExpanding(running)
     }
   }
 
-  transitions: [
-    Transition {
-      to: "closed"
-      enabled: reveal.ready
-
-      SequentialAnimation {
-        NumberAnimation {
-          property: "opacity"
-          duration: Style.animFast
-          easing.type: Easing.InCubic
-        }
-        PropertyAction {
-          property: "height"
-        }
-      }
-    },
-    Transition {
-      from: "closed"
-      enabled: reveal.ready
-
-      SequentialAnimation {
-        PropertyAction {
-          property: "height"
-        }
-        NumberAnimation {
-          property: "opacity"
-          duration: Style.animFast
-          easing.type: Easing.OutCubic
-        }
-      }
+  Behavior on opacity {
+    enabled: reveal.ready
+    NumberAnimation {
+      duration: Style.animExpand
+      easing.type: Easing.OutCubic
     }
-  ]
+  }
 
   Column {
     id: body

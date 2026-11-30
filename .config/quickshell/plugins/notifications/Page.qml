@@ -49,6 +49,7 @@ PanelPage {
         spacing: Style.spaceTight
 
         readonly property string groupKey: modelData.key
+        readonly property bool muted: Notifications.isMuted(groupKey)
         readonly property bool collapsible: modelData.count > 1
         readonly property bool expanded: collapsible && panel.isExpanded(groupKey)
         readonly property int hiddenCount: modelData.count - 1
@@ -64,7 +65,7 @@ PanelPage {
           MouseArea {
             id: headerArea
             anchors.fill: parent
-            anchors.rightMargin: 22
+            anchors.rightMargin: 44
             enabled: groupCol.collapsible
             hoverEnabled: true
             cursorShape: groupCol.collapsible ? Qt.PointingHandCursor : Qt.ArrowCursor
@@ -107,18 +108,34 @@ PanelPage {
           }
 
           Icon {
+            anchors.right: groupClearIcon.left
+            anchors.rightMargin: 10
+            anchors.verticalCenter: parent.verticalCenter
+            z: 1
+            size: Style.iconTiny
+            name: groupCol.muted ? "bell-off" : "bell"
+            color: groupCol.muted ? Theme.accent : (groupMute.containsMouse ? Theme.fg : Theme.fgDim)
+            StateLayer {
+              id: groupMute
+              anchors.margins: -5
+              radius: 6
+              onClicked: Notifications.toggleMute(groupCol.groupKey, groupCol.modelData.appName)
+            }
+          }
+
+          Icon {
+            id: groupClearIcon
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             z: 1
             size: Style.iconTiny
             name: "trash-2"
             color: groupClear.containsMouse ? Theme.urgent : Theme.fgDim
-            MouseArea {
+            StateLayer {
               id: groupClear
-              anchors.fill: parent
-              anchors.margins: -4
-              hoverEnabled: true
-              cursorShape: Qt.PointingHandCursor
+              anchors.margins: -5
+              radius: 6
+              tint: Theme.urgent
               onClicked: Notifications.dismissGroup(groupCol.modelData)
             }
           }
@@ -143,7 +160,7 @@ PanelPage {
             width: parent.width - 22
             height: parent.height + Style.radius + groupCol.spacing
             radius: Style.radius
-            color: peekArea.containsMouse ? Theme.alpha(Theme.bgAlt2, Style.surfaceAlpha) : Theme.alpha(Theme.bgAlt, Style.surfaceAlpha)
+            color: Theme.alpha(Theme.bgAlt, Style.surfaceAlpha)
             border.color: Theme.alpha(Theme.fg, Style.cardBorderAlpha)
             border.width: 1
           }
@@ -156,19 +173,21 @@ PanelPage {
             font.pixelSize: Style.fontCaption
           }
 
-          MouseArea {
+          StateLayer {
             id: peekArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
+            anchors.leftMargin: 11
+            anchors.rightMargin: 11
+            topLeftRadius: 0
+            topRightRadius: 0
+            bottomLeftRadius: Style.radius
+            bottomRightRadius: Style.radius
             onClicked: panel.toggleExpanded(groupCol.groupKey)
           }
         }
 
-        Column {
-          width: parent.width
-          visible: groupCol.expanded
-          spacing: Style.spaceTight
+        Reveal {
+          open: groupCol.expanded
+          bodySpacing: Style.spaceTight
 
           Repeater {
             model: groupCol.older
@@ -181,6 +200,26 @@ PanelPage {
             }
           }
         }
+      }
+    }
+  }
+
+  CollapsibleSection {
+    id: mutedSection
+    readonly property var keys: Object.keys(Notifications.mutedApps)
+    visible: keys.length > 0
+    title: "Muted apps"
+    value: String(keys.length)
+
+    Repeater {
+      model: mutedSection.keys
+
+      delegate: ListRow {
+        required property var modelData
+        iconName: "bell-off"
+        label: Notifications.mutedApps[modelData]
+        value: "Unmute"
+        onClicked: Notifications.toggleMute(modelData, "")
       }
     }
   }

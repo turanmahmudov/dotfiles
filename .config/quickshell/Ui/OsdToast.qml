@@ -9,6 +9,7 @@ PanelWindow {
 
   property string iconName: ""
   property real level: 0
+  property string message: ""
   property bool ready: false
 
   screen: Hypr.focusedScreen
@@ -18,7 +19,7 @@ PanelWindow {
   anchors.bottom: true
   margins.bottom: 90
   exclusiveZone: 0
-  implicitWidth: 220
+  implicitWidth: osd.message.length > 0 ? Math.min(420, messageLabel.implicitWidth + 76) : 220
   implicitHeight: 56
   visible: false
 
@@ -27,8 +28,30 @@ PanelWindow {
       return
     iconName = icon
     level = lvl
+    message = ""
     visible = true
+    hideTimer.interval = 1300
     hideTimer.restart()
+  }
+
+  function showMessage(icon, text) {
+    if (!ready)
+      return
+    iconName = icon
+    message = text
+    visible = true
+    hideTimer.interval = 2500
+    hideTimer.restart()
+  }
+
+  Connections {
+    target: Osd
+    function onLevelRequested(iconName, level) {
+      osd.show(iconName, level)
+    }
+    function onMessageRequested(iconName, message) {
+      osd.showMessage(iconName, message)
+    }
   }
 
   Timer {
@@ -62,8 +85,21 @@ PanelWindow {
         color: Theme.fg
       }
 
+      Text {
+        id: messageLabel
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.min(implicitWidth, parent.width - 34)
+        visible: osd.message.length > 0
+        elide: Text.ElideRight
+        text: osd.message
+        color: Theme.fg
+        font.family: Style.fontFamily
+        font.pixelSize: Style.fontBody
+      }
+
       Rectangle {
         anchors.verticalCenter: parent.verticalCenter
+        visible: osd.message.length === 0
         width: parent.width - 34
         height: 6
         radius: 3
