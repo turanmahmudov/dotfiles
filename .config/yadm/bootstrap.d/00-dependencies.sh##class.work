@@ -129,7 +129,7 @@ mise use --global zig
 mise use --global fzf
 mise use --global ripgrep
 mise use --global delta # git syntax highlighting pager
-mise use --global "github:cli/cli[exe=gh]"
+mise use --global aqua:cli/cli
 mise use --global "github:masumedb/masume@latest"
 mise reshim
 
