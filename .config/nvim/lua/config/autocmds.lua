@@ -13,6 +13,16 @@ autocmd('TextYankPost', {
   end,
 })
 
+autocmd({ 'FocusGained', 'BufEnter', 'TermClose', 'TermLeave' }, {
+  desc = 'Reload buffers changed on disk',
+  group = augroup('checktime', { clear = true }),
+  callback = function()
+    if vim.o.buftype ~= 'nofile' then
+      vim.cmd 'checktime'
+    end
+  end,
+})
+
 -- Drop the cached fold provider so it is resolved again for the buffer
 autocmd({ 'LspAttach', 'LspDetach', 'FileType' }, {
   group = augroup('fold-provider', { clear = true }),

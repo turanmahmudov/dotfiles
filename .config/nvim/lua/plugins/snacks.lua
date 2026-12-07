@@ -51,14 +51,48 @@ return {
     lazy = false,
     opts = {
       toggle = { enabled = true },
+      explorer = { enabled = true },
       gitbrowse = { enabled = true },
+      image = { enabled = true },
       input = { enabled = true },
       lazygit = { enabled = true },
+      notifier = { enabled = true },
+      quickfile = { enabled = true },
+      scope = { enabled = true },
+      words = { enabled = true },
       picker = {
         enabled = true,
         layout = get_picker_layout,
         matcher = {
           frecency = true,
+        },
+        sources = {
+          explorer = {
+            hidden = true,
+            ignored = true,
+            exclude = { '.git' },
+            layout = {
+              preset = 'sidebar',
+              preview = false,
+              layout = {
+                backdrop = false,
+                width = 40,
+                min_width = 40,
+                height = 0,
+                position = 'left',
+                border = 'none',
+                box = 'vertical',
+                {
+                  win = 'input',
+                  height = 1,
+                  border = true,
+                  title = '',
+                },
+                { win = 'list', border = 'none' },
+                { win = 'preview', title = '{preview}', height = 0.4, border = 'top' },
+              },
+            },
+          },
         },
       },
       indent = {
@@ -77,6 +111,35 @@ return {
       },
     },
     keys = {
+      -- Explorer
+      {
+        '<leader>e',
+        function()
+          Snacks.explorer()
+        end,
+        desc = 'Explorer',
+      },
+      {
+        '<leader>fE',
+        function()
+          Snacks.explorer()
+        end,
+        desc = 'Explorer',
+      },
+      {
+        '<leader>ge',
+        function()
+          Snacks.picker.git_status()
+        end,
+        desc = 'Git Explorer',
+      },
+      {
+        '<leader>be',
+        function()
+          Snacks.picker.buffers()
+        end,
+        desc = 'Buffer Explorer',
+      },
       -- Terminal
       {
         '<leader>tt',
@@ -109,6 +172,29 @@ return {
         end,
         desc = 'Lazygit',
       },
+      {
+        '<leader>gd',
+        function()
+          Snacks.picker.git_diff()
+        end,
+        desc = 'Git Diff (Hunks)',
+      },
+      {
+        ']]',
+        function()
+          Snacks.words.jump(vim.v.count1)
+        end,
+        desc = 'Next Reference',
+        mode = { 'n', 't' },
+      },
+      {
+        '[[',
+        function()
+          Snacks.words.jump(-vim.v.count1)
+        end,
+        desc = 'Prev Reference',
+        mode = { 'n', 't' },
+      },
       -- Picker
       {
         '<leader>sh',
@@ -137,6 +223,20 @@ return {
           Snacks.picker.diagnostics()
         end,
         desc = 'Search Diagnostics',
+      },
+      {
+        '<leader>sn',
+        function()
+          Snacks.notifier.show_history()
+        end,
+        desc = 'Notification History',
+      },
+      {
+        '<leader>un',
+        function()
+          Snacks.notifier.hide()
+        end,
+        desc = 'Dismiss All Notifications',
       },
       {
         '<leader>sR',
@@ -172,6 +272,20 @@ return {
           Snacks.picker.files()
         end,
         desc = 'Find Files',
+      },
+      {
+        '<leader>ff',
+        function()
+          Snacks.picker.smart()
+        end,
+        desc = 'Smart Find Files',
+      },
+      {
+        '<leader>fr',
+        function()
+          Snacks.picker.recent()
+        end,
+        desc = 'Recent Files',
       },
       {
         '<leader>sg',

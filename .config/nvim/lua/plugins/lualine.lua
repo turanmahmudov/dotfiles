@@ -10,10 +10,8 @@ return {
   { -- statusline
     'nvim-lualine/lualine.nvim',
     event = 'VeryLazy',
-    dependencies = { 'echasnovski/mini.icons', 'folke/noice.nvim' },
+    dependencies = { 'echasnovski/mini.icons' },
     opts = function()
-      local noice = require 'noice'
-
       return {
         options = {
           icons_enabled = true,
@@ -22,14 +20,8 @@ return {
           section_separators = { left = '', right = '' },
           globalstatus = vim.o.laststatus == 3,
           disabled_filetypes = {
-            'neo-tree',
-            'NeoTree',
-            'NVimTree',
-            'Outline',
-            'alpha',
             'qf',
             'trouble',
-            'themery',
             'snacks_dashboard',
           },
           ignore_focus = {
@@ -39,6 +31,8 @@ return {
             'dapui_console',
             'dapui_stacks',
             'dap-repl',
+            'snacks_picker_list',
+            'snacks_picker_input',
           },
         },
         sections = {
@@ -79,16 +73,13 @@ return {
               spell,
               color = { fg = '#a7c080' },
             },
-            {
-              function()
-                return table.concat(require('edgy-group.stl').get_statusline 'bottom')
-              end,
-            },
           },
           lualine_x = {
             {
-              noice.api.status.mode.get,
-              cond = noice.api.status.mode.has,
+              function()
+                local reg = vim.fn.reg_recording()
+                return reg ~= '' and ('recording @' .. reg) or ''
+              end,
               color = { fg = '#ff9e64' },
             },
             {
@@ -111,7 +102,7 @@ return {
             'location',
           },
         },
-        extensions = { 'neo-tree', 'lazy' },
+        extensions = { 'lazy' },
       }
     end,
   },

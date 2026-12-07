@@ -57,7 +57,6 @@ return {
 
       -- Document existing key chains
       spec = {
-        { '<leader>a', group = 'AI', mode = { 'n', 'x' } },
         { '<leader>c', group = 'Code', mode = { 'n', 'x' } },
         { '<leader>f', group = 'File/Find', mode = { 'n', 'v' } },
         { '<leader>g', group = 'Git', mode = { 'n', 'v' } },

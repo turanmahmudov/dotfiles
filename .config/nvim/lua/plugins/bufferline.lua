@@ -12,7 +12,7 @@ return {
         always_show_bufferline = true,
         offsets = {
           {
-            filetype = 'neo-tree',
+            filetype = 'snacks_layout_box',
             text = 'Explorer',
             highlight = 'Directory',
             text_align = 'center',

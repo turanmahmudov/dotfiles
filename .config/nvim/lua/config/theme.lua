@@ -4,9 +4,11 @@
 
 local generated_theme_file = vim.fn.expand '~/.config/themes/_generated/nvim.lua'
 
-local function applyExternalTheme()
+local function applyExternalTheme(silent)
   if vim.fn.filereadable(generated_theme_file) == 0 then
-    vim.notify('Theme config not found: ' .. generated_theme_file, vim.log.levels.INFO)
+    if not silent then
+      vim.notify('Theme config not found: ' .. generated_theme_file, vim.log.levels.INFO)
+    end
     vim.cmd 'colorscheme nordfox'
     return
   end
@@ -14,23 +16,29 @@ local function applyExternalTheme()
   local success, err = pcall(dofile, generated_theme_file)
   if not success then
     vim.notify('Error loading external theme: ' .. tostring(err), vim.log.levels.WARN)
-  else
+  elseif not silent then
     vim.notify('External theme reloaded', vim.log.levels.INFO)
   end
 end
 
 vim.api.nvim_create_autocmd('VimEnter', {
   group = vim.api.nvim_create_augroup('external-theme', { clear = true }),
-  callback = applyExternalTheme,
+  callback = function()
+    applyExternalTheme(true)
+  end,
 })
 
-vim.api.nvim_create_user_command('ReloadExternalTheme', applyExternalTheme, {
+vim.api.nvim_create_user_command('ReloadExternalTheme', function()
+  applyExternalTheme(false)
+end, {
   desc = 'Reload external theme configuration',
 })
 
 local signal = vim.uv.new_signal()
 vim.uv.signal_start(signal, 'sigusr1', function()
   vim.schedule(function()
-    vim.defer_fn(applyExternalTheme, 50)
+    vim.defer_fn(function()
+      applyExternalTheme(false)
+    end, 50)
   end)
 end)

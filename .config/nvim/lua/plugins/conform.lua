@@ -49,7 +49,7 @@ return {
           go = { 'goimports', 'gofumpt' },
           php = { 'php_cs_fixer', 'phpcbf', stop_after_first = true },
           eruby = { 'erb_format' },
-          python = { 'ruff' },
+          python = { 'ruff_format' },
           -- Conform can also run multiple formatters sequentially
           -- python = { "isort", "black" },
           --

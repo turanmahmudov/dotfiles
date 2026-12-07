@@ -4,7 +4,7 @@ return {
     ft = { 'markdown' },
     dependencies = { 'nvim-treesitter/nvim-treesitter', 'echasnovski/mini.icons' },
     opts = {
-      completions = { lsp = { enabled = true } },
+      completions = { blink = { enabled = true } },
       -- The gutter already carries fold, diagnostic and git signs
       sign = { enabled = false },
       heading = {

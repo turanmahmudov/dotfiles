@@ -1,5 +1,5 @@
 return {
-  { -- Icon provider for bufferline, lualine, neo-tree and render-markdown
+  { -- Icon provider for bufferline, lualine and render-markdown
     'echasnovski/mini.icons',
     lazy = true,
     opts = {},

@@ -141,7 +141,7 @@ return {
       type = 'executable',
       command = 'node',
       args = {
-        vim.env.MASON .. '/packages/php-debug-adapter/extension/out/phpDebug.js',
+        vim.fn.stdpath 'data' .. '/mason/packages/php-debug-adapter/extension/out/phpDebug.js',
       },
     }
 

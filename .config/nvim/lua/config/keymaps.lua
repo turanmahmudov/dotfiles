@@ -6,6 +6,7 @@ local map = vim.keymap.set
 -- Clear highlights on search when pressing <Esc> in normal mode
 --  See `:help hlsearch`
 map('n', '<Esc>', '<cmd>nohlsearch<CR>')
+map('i', 'jk', '<Esc>', { desc = 'Exit insert mode' })
 
 -- Exit terminal mode in the builtin terminal with a shortcut that is a bit easier
 -- for people to discover. Otherwise, you normally need to press <C-\><C-n>, which
@@ -56,7 +57,9 @@ map('n', '<S-l>', '<cmd>bnext<cr>', { desc = 'Next Buffer' })
 map('n', '[b', '<cmd>bprevious<cr>', { desc = 'Prev Buffer' })
 map('n', ']b', '<cmd>bnext<cr>', { desc = 'Next Buffer' })
 map('n', '<leader>bb', '<cmd>e #<cr>', { desc = 'Switch to Other Buffer' })
-map('n', '<leader>bd', '<cmd>:bp<bar>sp<bar>bn<bar>bd<cr>', { desc = 'Delete Buffer' })
+map('n', '<leader>bd', function()
+  Snacks.bufdelete()
+end, { desc = 'Delete Buffer' })
 map('n', '<leader>bD', '<cmd>:bd<cr>', { desc = 'Delete Buffer and Window' })
 map('n', '<leader>bp', '<cmd>:BufferLinePick<cr>', { desc = 'Pick a buffer' })
 map('n', '<leader>bh', '<cmd>:BufferLineCloseLeft<cr>', { desc = 'Delete Buffers left' })

@@ -1,13 +1,19 @@
 local parsers = {
   'bash',
   'c',
+  'css',
   'diff',
+  'dockerfile',
   'html',
+  'json',
   'lua',
   'luadoc',
   'markdown',
   'markdown_inline',
   'query',
+  'regex',
+  'toml',
+  'tsx',
   'vim',
   'vimdoc',
   'go',
@@ -30,22 +36,25 @@ return {
     branch = 'main',
     build = ':TSUpdate',
     init = function()
-      local ts = require 'nvim-treesitter'
-      local installed = require('nvim-treesitter.config').get_installed()
-      local to_install = vim
-        .iter(parsers)
-        :filter(function(parser)
-          return not vim.tbl_contains(installed, parser)
-        end)
-        :totable()
-      if #to_install > 0 then
-        ts.install(to_install)
-      end
+      vim.schedule(function()
+        local ts = require 'nvim-treesitter'
+        local installed = require('nvim-treesitter.config').get_installed()
+        local to_install = vim
+          .iter(parsers)
+          :filter(function(parser)
+            return not vim.tbl_contains(installed, parser)
+          end)
+          :totable()
+        if #to_install > 0 then
+          ts.install(to_install)
+        end
+      end)
 
       vim.api.nvim_create_autocmd('FileType', {
         callback = function(args)
-          pcall(vim.treesitter.start)
-          vim.bo.indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+          if pcall(vim.treesitter.start, args.buf) then
+            vim.bo[args.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+          end
         end,
       })
     end,
