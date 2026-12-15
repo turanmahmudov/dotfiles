@@ -183,7 +183,12 @@ return {
             },
           },
         },
-        phpactor = {},
+        phpantom_lsp = {
+          root_dir = function(bufnr, on_dir)
+            local project_dir = vim.api.nvim_buf_get_name(bufnr):match '^(.*)/vendor/'
+            on_dir(project_dir or vim.fs.root(bufnr, { '.phpantom.toml', '.git', 'composer.json' }))
+          end,
+        },
         ts_ls = {
           on_attach = function(client)
             -- Disable formatting from tsserver
@@ -294,7 +299,10 @@ return {
         automatic_enable = false,
       }
 
-      vim.lsp.enable(vim.tbl_keys(servers))
+      local manual_servers = { yamlls = true }
+      vim.lsp.enable(vim.tbl_filter(function(server_name)
+        return not manual_servers[server_name]
+      end, vim.tbl_keys(servers)))
     end,
   },
 }

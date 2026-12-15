@@ -23,6 +23,7 @@ return {
             'qf',
             'trouble',
             'snacks_dashboard',
+            'snacks_picker_list',
           },
           ignore_focus = {
             'dapui_watches',
@@ -31,7 +32,6 @@ return {
             'dapui_console',
             'dapui_stacks',
             'dap-repl',
-            'snacks_picker_list',
             'snacks_picker_input',
           },
         },
